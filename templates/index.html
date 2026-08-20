@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checker by Ansit | Premium AI & Multi-Theme Draughts</title>
+    <meta name="description" content="Play Checker by Ansit against an advanced Minimax AI or with friends. Features 3D-styled boards, multi-jump captures, sound synthesis, hints, and luxury themes.">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome Icons for crisp UI icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom Stylesheet -->
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="theme-midnight">
+    <!-- Confetti Canvas for Victory Celebrations -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <div class="app-container">
+        <!-- Top Navigation Bar -->
+        <header class="app-header glass-card">
+            <div class="brand-section">
+                <div class="crown-icon-badge">
+                    <i class="fa-solid fa-chess-queen"></i>
+                </div>
+                <div class="brand-text">
+                    <h1 class="brand-title">CHECKER<span>BY ANSIT</span></h1>
+                    <p class="brand-tagline">Crafted by Ansit &bull; AI Powered &bull; Multi-Jump</p>
+                </div>
+            </div>
+
+            <!-- Quick Mode Switcher Bar -->
+            <div class="mode-tabs-container" id="quick-mode-tabs">
+                <button class="mode-tab active" data-mode="pve" id="tab-pve">
+                    <i class="fa-solid fa-robot"></i>
+                    <span>vs AI Bot</span>
+                </button>
+                <button class="mode-tab" data-mode="pvp" id="tab-pvp">
+                    <i class="fa-solid fa-user-group"></i>
+                    <span>Local 2-Player</span>
+                </button>
+                <button class="mode-tab" data-mode="eve" id="tab-eve">
+                    <i class="fa-solid fa-bolt"></i>
+                    <span>AI vs AI</span>
+                </button>
+            </div>
+
+            <!-- Header Quick Actions -->
+            <div class="header-actions">
+                <!-- Theme Picker Dropdown -->
+                <div class="theme-selector-wrapper">
+                    <button id="btn-theme" class="icon-btn tooltip" data-tooltip="Change Theme">
+                        <i class="fa-solid fa-palette"></i>
+                    </button>
+                    <div id="theme-menu" class="dropdown-menu glass-card">
+                        <button class="theme-option active" data-theme="midnight">
+                            <span class="theme-dot dot-midnight"></span> Midnight Onyx
+                        </button>
+                        <button class="theme-option" data-theme="mahogany">
+                            <span class="theme-dot dot-mahogany"></span> Royal Mahogany
+                        </button>
+                        <button class="theme-option" data-theme="emerald">
+                            <span class="theme-dot dot-emerald"></span> Emerald Arena
+                        </button>
+                        <button class="theme-option" data-theme="synthwave">
+                            <span class="theme-dot dot-synthwave"></span> Cyber Neon
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Sound Toggle -->
+                <button id="btn-sound" class="icon-btn tooltip" data-tooltip="Toggle Audio">
+                    <i class="fa-solid fa-volume-high"></i>
+                </button>
+
+                <!-- Rules / Help Modal Trigger -->
+                <button id="btn-rules" class="icon-btn tooltip" data-tooltip="Game Rules">
+                    <i class="fa-solid fa-circle-question"></i>
+                </button>
+
+                <!-- New Game Modal Button -->
+                <button id="btn-open-settings" class="btn btn-primary glow-button">
+                    <i class="fa-solid fa-gear"></i>
+                    <span>Custom Game</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Game Layout -->
+        <main class="game-layout">
+            <!-- Left Panel / Player 2 (Top) & Game Info -->
+            <section class="game-sidebar left-sidebar">
+                <!-- Opponent Card -->
+                <div class="player-card glass-card" id="card-black">
+                    <div class="player-header">
+                        <div class="player-avatar avatar-black">
+                            <i id="p2-icon" class="fa-solid fa-robot"></i>
+                        </div>
+                        <div class="player-details">
+                            <div class="player-name-row">
+                                <span class="player-name" id="p2-name">Black (AI)</span>
+                                <span class="badge" id="p2-difficulty-badge">Medium</span>
+                            </div>
+                            <div class="piece-count-row">
+                                <span class="piece-indicator piece-dot-black"></span>
+                                <span id="p2-pieces-count">12 Pieces</span>
+                                <span class="king-count-tag" id="p2-kings-count">(0 Kings)</span>
+                            </div>
+                        </div>
+                        <div class="timer-box" id="p2-timer">05:00</div>
+                    </div>
+                    <!-- Captured Pieces Tray (Opponent's captured red pieces) -->
+                    <div class="captured-tray" id="p2-captured-tray" title="Red pieces captured by Black">
+                        <span class="tray-label">Captured:</span>
+                        <div class="tray-pieces" id="p2-captured-pieces"></div>
+                    </div>
+                </div>
+
+                <!-- Game Status Banner -->
+                <div class="status-banner glass-card" id="status-banner">
+                    <div class="status-indicator-dot" id="turn-indicator-dot"></div>
+                    <div class="status-text-content">
+                        <span class="status-subtitle">Current Move</span>
+                        <span class="status-title" id="status-text">Red's Turn</span>
+                    </div>
+                    <div class="turn-spinner" id="turn-spinner" style="display: none;">
+                        <i class="fa-solid fa-circle-notch fa-spin"></i>
+                    </div>
+                </div>
+
+                <!-- Primary Player Card -->
+                <div class="player-card glass-card active-turn" id="card-red">
+                    <div class="player-header">
+                        <div class="player-avatar avatar-red">
+                            <i id="p1-icon" class="fa-solid fa-user"></i>
+                        </div>
+                        <div class="player-details">
+                            <div class="player-name-row">
+                                <span class="player-name" id="p1-name">Red (You)</span>
+                                <span class="badge badge-player" id="p1-badge">Player 1</span>
+                            </div>
+                            <div class="piece-count-row">
+                                <span class="piece-indicator piece-dot-red"></span>
+                                <span id="p1-pieces-count">12 Pieces</span>
+                                <span class="king-count-tag" id="p1-kings-count">(0 Kings)</span>
+                            </div>
+                        </div>
+                        <div class="timer-box" id="p1-timer">05:00</div>
+                    </div>
+                    <!-- Captured Pieces Tray (Player's captured black pieces) -->
+                    <div class="captured-tray" id="p1-captured-tray" title="Black pieces captured by Red">
+                        <span class="tray-label">Captured:</span>
+                        <div class="tray-pieces" id="p1-captured-pieces"></div>
+                    </div>
+                </div>
+
+                <!-- Game Action Control Buttons -->
+                <div class="action-buttons-grid">
+                    <button id="btn-hint" class="btn btn-secondary tooltip" data-tooltip="Show Recommended Move">
+                        <i class="fa-solid fa-lightbulb"></i>
+                        <span>Hint</span>
+                    </button>
+                    <button id="btn-undo" class="btn btn-secondary tooltip" data-tooltip="Undo Last Move">
+                        <i class="fa-solid fa-arrow-rotate-left"></i>
+                        <span>Undo</span>
+                    </button>
+                    <button id="btn-restart" class="btn btn-secondary tooltip" data-tooltip="Restart Current Board">
+                        <i class="fa-solid fa-arrows-rotate"></i>
+                        <span>Restart</span>
+                    </button>
+                    <button id="btn-flip" class="btn btn-secondary tooltip" data-tooltip="Flip Board View">
+                        <i class="fa-solid fa-arrows-up-down"></i>
+                        <span>Flip</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Center Stage: The 3D Checkers Board -->
+            <section class="game-arena">
+                <!-- AI vs AI Live Simulation Control Bar -->
+                <div class="eve-controls-bar glass-card" id="eve-controls" style="display: none;">
+                    <div class="eve-status-badge">
+                        <i class="fa-solid fa-microchip"></i>
+                        <span>AI Battle Simulator</span>
+                    </div>
+                    <div class="eve-actions">
+                        <button id="btn-eve-play-pause" class="btn btn-primary btn-sm">
+                            <i class="fa-solid fa-play"></i> <span id="eve-play-text">Start Battle</span>
+                        </button>
+                        <button id="btn-eve-step" class="btn btn-secondary btn-sm" title="Advance 1 AI Move">
+                            <i class="fa-solid fa-forward-step"></i> <span>Step</span>
+                        </button>
+                        <div class="eve-speed-picker">
+                            <span class="speed-label">Speed:</span>
+                            <button class="speed-btn" data-speed="800">0.5x</button>
+                            <button class="speed-btn active" data-speed="400">1x</button>
+                            <button class="speed-btn" data-speed="150">2x</button>
+                            <button class="speed-btn" data-speed="30">Max</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="board-perspective-wrapper">
+                    <!-- Board Outer Frame -->
+                    <div class="board-frame" id="board-frame">
+                        <!-- Top Board Edge Coordinates (A-H) -->
+                        <div class="board-coords coords-top">
+                            <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span>
+                        </div>
+                        <!-- Left Board Edge Coordinates (8-1) -->
+                        <div class="board-coords coords-left">
+                            <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+                        </div>
+
+                        <!-- 8x8 Playable Board Grid -->
+                        <div class="board-grid" id="board-grid" role="grid" aria-label="Checkers Board">
+                            <!-- Injected dynamically via board.js -->
+                        </div>
+
+                        <!-- Right Board Edge Coordinates -->
+                        <div class="board-coords coords-right">
+                            <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+                        </div>
+                        <!-- Bottom Board Edge Coordinates -->
+                        <div class="board-coords coords-bottom">
+                            <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span>
+                        </div>
+                    </div>
+                </div>
+                <!-- Multi-Jump alert banner -->
+                <div id="multi-jump-alert" class="multi-jump-banner" style="display: none;">
+                    <i class="fa-solid fa-bolt"></i> Multi-Jump in progress! Continue jumping with highlighted piece.
+                </div>
+            </section>
+
+            <!-- Right Panel: Move History, Stats & AI Inspector -->
+            <section class="game-sidebar right-sidebar">
+                <!-- Move History Card -->
+                <div class="history-card glass-card">
+                    <div class="history-header">
+                        <div class="section-title">
+                            <i class="fa-solid fa-list-ol"></i>
+                            <span>Move History</span>
+                        </div>
+                        <span class="move-count-badge" id="move-counter">0 moves</span>
+                    </div>
+
+                    <div class="history-table-container" id="history-scroll-area">
+                        <table class="history-table" id="history-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Red</th>
+                                    <th>Black</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-tbody">
+                                <tr class="empty-history-placeholder">
+                                    <td colspan="3">No moves made yet</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Match Info & Rules Badge -->
+                <div class="match-info-card glass-card">
+                    <div class="info-row">
+                        <span class="info-label"><i class="fa-solid fa-gamepad"></i> Mode:</span>
+                        <span class="info-val" id="info-game-mode">Player vs AI</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label"><i class="fa-solid fa-brain"></i> AI Engine:</span>
+                        <span class="info-val" id="info-ai-level">Minimax α-β</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label"><i class="fa-solid fa-shield-halved"></i> Captures:</span>
+                        <span class="info-val highlight-green" id="info-mandatory">Mandatory</span>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal: New Game Setup -->
+    <div id="modal-settings" class="modal-backdrop">
+        <div class="modal-content glass-card modal-slide-in">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-chess-board"></i> New Game Setup</h2>
+                <button class="modal-close" id="btn-close-settings">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- Game Mode Selection -->
+                <div class="setting-group">
+                    <label class="setting-label">Game Mode</label>
+                    <div class="radio-cards-grid" id="mode-selector">
+                        <div class="radio-card active" data-val="pve">
+                            <i class="fa-solid fa-robot"></i>
+                            <h4>vs AI Bot</h4>
+                            <p>Challenge the Minimax AI</p>
+                        </div>
+                        <div class="radio-card" data-val="pvp">
+                            <i class="fa-solid fa-user-group"></i>
+                            <h4>Local 2-Player</h4>
+                            <p>Pass & Play with a friend</p>
+                        </div>
+                        <div class="radio-card" data-val="eve">
+                            <i class="fa-solid fa-microchip"></i>
+                            <h4>AI vs AI</h4>
+                            <p>Watch two bots battle</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI Difficulty (visible if PvE or EvE) -->
+                <div class="setting-group" id="group-difficulty">
+                    <label class="setting-label">AI Difficulty Level</label>
+                    <div class="difficulty-buttons-grid">
+                        <button class="diff-btn" data-diff="easy">
+                            <span class="diff-title">Easy</span>
+                            <span class="diff-desc">Casual &bull; 2-ply</span>
+                        </button>
+                        <button class="diff-btn active" data-diff="medium">
+                            <span class="diff-title">Medium</span>
+                            <span class="diff-desc">Tactical &bull; 4-ply</span>
+                        </button>
+                        <button class="diff-btn" data-diff="hard">
+                            <span class="diff-title">Hard</span>
+                            <span class="diff-desc">Strategic &bull; 5-ply</span>
+                        </button>
+                        <button class="diff-btn" data-diff="master">
+                            <span class="diff-title">Master</span>
+                            <span class="diff-desc">Deep Search &bull; 6-ply</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Player Side / Color Selection -->
+                <div class="setting-group" id="group-player-side">
+                    <label class="setting-label">Play As</label>
+                    <div class="side-selector-grid">
+                        <button class="side-btn active" data-side="red">
+                            <span class="piece-indicator piece-dot-red"></span>
+                            <span>Red (Moves 1st)</span>
+                        </button>
+                        <button class="side-btn" data-side="black">
+                            <span class="piece-indicator piece-dot-black"></span>
+                            <span>Black (Moves 2nd)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Rules Options -->
+                <div class="setting-group">
+                    <label class="setting-label">Rules Configuration</label>
+                    <div class="toggle-option-row">
+                        <div class="toggle-info">
+                            <span class="toggle-title">Mandatory Captures (Jumping)</span>
+                            <span class="toggle-desc">Official checkers rule: players must capture when possible</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="check-mandatory-jumps" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="btn-cancel-settings">Cancel</button>
+                <button class="btn btn-primary glow-button" id="btn-start-game">
+                    <i class="fa-solid fa-play"></i>
+                    <span>Start Game</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Game Rules & Guide -->
+    <div id="modal-rules" class="modal-backdrop">
+        <div class="modal-content glass-card modal-slide-in rules-modal">
+            <div class="modal-header">
+                <h2><i class="fa-solid fa-book-open"></i> Checkers Rules & Guide</h2>
+                <button class="modal-close" id="btn-close-rules">&times;</button>
+            </div>
+            <div class="modal-body rules-content">
+                <div class="rule-section">
+                    <h3><i class="fa-solid fa-chess-pawn"></i> Basic Movement</h3>
+                    <p>Standard pieces (Men) move <strong>1 square diagonally forward</strong> onto an unoccupied dark square.</p>
+                </div>
+                <div class="rule-section">
+                    <h3><i class="fa-solid fa-burst"></i> Capturing & Multi-Jumps</h3>
+                    <p>You can capture an opponent's piece by jumping diagonally over it into an adjacent empty square. If another jump is immediately available from that landing square, you must continue jumping (<strong>multi-jump</strong>) in the same turn!</p>
+                </div>
+                <div class="rule-section">
+                    <h3><i class="fa-solid fa-crown"></i> King Promotion</h3>
+                    <p>When a piece reaches the farthest opposite row (row 8 or 1), it is crowned a <strong>King</strong>. Kings can move and capture both <strong>forwards and backwards</strong> diagonally.</p>
+                </div>
+                <div class="rule-section">
+                    <h3><i class="fa-solid fa-trophy"></i> Winning the Game</h3>
+                    <p>You win by capturing all of your opponent's pieces, or by blocking them so they have no legal moves left.</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="btn-got-rules">Got It!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Victory / Game Over -->
+    <div id="modal-gameover" class="modal-backdrop">
+        <div class="modal-content glass-card modal-slide-in gameover-modal text-center">
+            <div class="victory-crown-animation" id="victory-icon-container">
+                <i class="fa-solid fa-trophy trophy-glow"></i>
+            </div>
+            <h2 id="gameover-title" class="gameover-title">Red Wins!</h2>
+            <p id="gameover-subtitle" class="gameover-subtitle">All opponent pieces captured.</p>
+
+            <div class="gameover-stats-grid">
+                <div class="stat-box">
+                    <span class="stat-number" id="stat-total-moves">24</span>
+                    <span class="stat-label">Total Moves</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-number" id="stat-captures">12</span>
+                    <span class="stat-label">Captures</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-number" id="stat-duration">03:45</span>
+                    <span class="stat-label">Duration</span>
+                </div>
+            </div>
+
+            <div class="modal-footer justify-center">
+                <button class="btn btn-secondary" id="btn-gameover-review">Review Board</button>
+                <button class="btn btn-primary glow-button" id="btn-gameover-newgame">
+                    <i class="fa-solid fa-play"></i> Play Again
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="/static/js/audio.js"></script>
+    <script src="/static/js/board.js"></script>
+    <script src="/static/js/main.js"></script>
+</body>
+</html>
