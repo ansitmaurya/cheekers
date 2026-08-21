@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Checker by Ansit | Premium AI & Multi-Theme Draughts</title>
-    <meta name="description" content="Play Checker by Ansit against an advanced Minimax AI or with friends. Features 3D-styled boards, multi-jump captures, sound synthesis, hints, and luxury themes.">
+    <title>Checker by Ansit | Premium AI & Multi-Theme Draughts (React)</title>
+    <meta name="description" content="Play Checker by Ansit: A modern, responsive React Checkers web application featuring Minimax Alpha-Beta AI, 3D perspective boards, procedural Web Audio sound synthesizer, multi-jump captures, and luxury themes. 100% standalone for GitHub Pages & Vercel.">
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,439 +15,1466 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
     <!-- Custom Stylesheet -->
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="./static/css/style.css">
 </head>
 <body class="theme-midnight">
     <!-- Confetti Canvas for Victory Celebrations -->
     <canvas id="confetti-canvas"></canvas>
 
-    <div class="app-container">
-        <!-- Top Navigation Bar -->
-        <header class="app-header glass-card">
-            <div class="brand-section">
-                <div class="crown-icon-badge">
-                    <i class="fa-solid fa-chess-queen"></i>
-                </div>
-                <div class="brand-text">
-                    <h1 class="brand-title">CHECKER<span>BY ANSIT</span></h1>
-                    <p class="brand-tagline">Crafted by Ansit &bull; AI Powered &bull; Multi-Jump</p>
-                </div>
-            </div>
+    <!-- React 18 Root Mount Target -->
+    <div id="root"></div>
 
-            <!-- Quick Mode Switcher Bar -->
-            <div class="mode-tabs-container" id="quick-mode-tabs">
-                <button class="mode-tab active" data-mode="pve" id="tab-pve">
-                    <i class="fa-solid fa-robot"></i>
-                    <span>vs AI Bot</span>
-                </button>
-                <button class="mode-tab" data-mode="pvp" id="tab-pvp">
-                    <i class="fa-solid fa-user-group"></i>
-                    <span>Local 2-Player</span>
-                </button>
-                <button class="mode-tab" data-mode="eve" id="tab-eve">
-                    <i class="fa-solid fa-bolt"></i>
-                    <span>AI vs AI</span>
-                </button>
-            </div>
+    <!-- React 18 & Babel Standalone (Runs standalone in browser & static hosts with zero node build hurdles) -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
-            <!-- Header Quick Actions -->
-            <div class="header-actions">
-                <!-- Theme Picker Dropdown -->
-                <div class="theme-selector-wrapper">
-                    <button id="btn-theme" class="icon-btn tooltip" data-tooltip="Change Theme">
-                        <i class="fa-solid fa-palette"></i>
-                    </button>
-                    <div id="theme-menu" class="dropdown-menu glass-card">
-                        <button class="theme-option active" data-theme="midnight">
-                            <span class="theme-dot dot-midnight"></span> Midnight Onyx
-                        </button>
-                        <button class="theme-option" data-theme="mahogany">
-                            <span class="theme-dot dot-mahogany"></span> Royal Mahogany
-                        </button>
-                        <button class="theme-option" data-theme="emerald">
-                            <span class="theme-dot dot-emerald"></span> Emerald Arena
-                        </button>
-                        <button class="theme-option" data-theme="synthwave">
-                            <span class="theme-dot dot-synthwave"></span> Cyber Neon
-                        </button>
-                    </div>
-                </div>
+    <!-- Standalone Core Engines -->
+    <script src="./static/js/engine.js"></script>
+    <script src="./static/js/ai.js"></script>
+    <script src="./static/js/audio.js"></script>
+    <script src="./static/js/confetti.js"></script>
 
-                <!-- Sound Toggle -->
-                <button id="btn-sound" class="icon-btn tooltip" data-tooltip="Toggle Audio">
-                    <i class="fa-solid fa-volume-high"></i>
-                </button>
+    <!-- Application React Components -->
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useCallback } = React;
+        const { createRoot } = ReactDOM;
 
-                <!-- Rules / Help Modal Trigger -->
-                <button id="btn-rules" class="icon-btn tooltip" data-tooltip="Game Rules">
-                    <i class="fa-solid fa-circle-question"></i>
-                </button>
+        // =========================================================================
+        // 1. Header Component
+        // =========================================================================
+        function Header({
+            gameMode = 'pve',
+            onSelectMode,
+            currentTheme = 'midnight',
+            onSelectTheme,
+            soundEnabled = true,
+            onToggleSound,
+            onOpenRules,
+            onOpenSettings
+        }) {
+            const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+            const themeWrapperRef = useRef(null);
 
-                <!-- New Game Modal Button -->
-                <button id="btn-open-settings" class="btn btn-primary glow-button">
-                    <i class="fa-solid fa-gear"></i>
-                    <span>Custom Game</span>
-                </button>
-            </div>
-        </header>
+            useEffect(() => {
+                function handleClickOutside(e) {
+                    if (themeWrapperRef.current && !themeWrapperRef.current.contains(e.target)) {
+                        setThemeMenuOpen(false);
+                    }
+                }
+                document.addEventListener('mousedown', handleClickOutside);
+                return () => document.removeEventListener('mousedown', handleClickOutside);
+            }, []);
 
-        <!-- Main Game Layout -->
-        <main class="game-layout">
-            <!-- Left Panel / Player 2 (Top) & Game Info -->
-            <section class="game-sidebar left-sidebar">
-                <!-- Opponent Card -->
-                <div class="player-card glass-card" id="card-black">
-                    <div class="player-header">
-                        <div class="player-avatar avatar-black">
-                            <i id="p2-icon" class="fa-solid fa-robot"></i>
+            const themes = [
+                { id: 'midnight', name: 'Midnight Onyx', dotClass: 'dot-midnight' },
+                { id: 'mahogany', name: 'Royal Mahogany', dotClass: 'dot-mahogany' },
+                { id: 'emerald', name: 'Emerald Arena', dotClass: 'dot-emerald' },
+                { id: 'synthwave', name: 'Cyber Neon', dotClass: 'dot-synthwave' }
+            ];
+
+            return (
+                <header className="app-header glass-card">
+                    <div className="brand-section">
+                        <div className="crown-icon-badge">
+                            <i className="fa-solid fa-chess-queen"></i>
                         </div>
-                        <div class="player-details">
-                            <div class="player-name-row">
-                                <span class="player-name" id="p2-name">Black (AI)</span>
-                                <span class="badge" id="p2-difficulty-badge">Medium</span>
-                            </div>
-                            <div class="piece-count-row">
-                                <span class="piece-indicator piece-dot-black"></span>
-                                <span id="p2-pieces-count">12 Pieces</span>
-                                <span class="king-count-tag" id="p2-kings-count">(0 Kings)</span>
-                            </div>
+                        <div className="brand-text">
+                            <h1 className="brand-title">CHECKER<span>BY ANSIT</span></h1>
+                            <p className="brand-tagline">Crafted by Ansit &bull; AI Powered &bull; Multi-Jump</p>
                         </div>
-                        <div class="timer-box" id="p2-timer">05:00</div>
                     </div>
-                    <!-- Captured Pieces Tray (Opponent's captured red pieces) -->
-                    <div class="captured-tray" id="p2-captured-tray" title="Red pieces captured by Black">
-                        <span class="tray-label">Captured:</span>
-                        <div class="tray-pieces" id="p2-captured-pieces"></div>
-                    </div>
-                </div>
 
-                <!-- Game Status Banner -->
-                <div class="status-banner glass-card" id="status-banner">
-                    <div class="status-indicator-dot" id="turn-indicator-dot"></div>
-                    <div class="status-text-content">
-                        <span class="status-subtitle">Current Move</span>
-                        <span class="status-title" id="status-text">Red's Turn</span>
+                    <div className="mode-tabs-container" id="quick-mode-tabs">
+                        <button
+                            className={`mode-tab ${gameMode === 'pve' ? 'active' : ''}`}
+                            data-mode="pve"
+                            onClick={() => onSelectMode('pve')}
+                            id="tab-pve"
+                        >
+                            <i className="fa-solid fa-robot"></i>
+                            <span>vs AI Bot</span>
+                        </button>
+                        <button
+                            className={`mode-tab ${gameMode === 'pvp' ? 'active' : ''}`}
+                            data-mode="pvp"
+                            onClick={() => onSelectMode('pvp')}
+                            id="tab-pvp"
+                        >
+                            <i className="fa-solid fa-user-group"></i>
+                            <span>Local 2-Player</span>
+                        </button>
+                        <button
+                            className={`mode-tab ${gameMode === 'eve' ? 'active' : ''}`}
+                            data-mode="eve"
+                            onClick={() => onSelectMode('eve')}
+                            id="tab-eve"
+                        >
+                            <i className="fa-solid fa-bolt"></i>
+                            <span>AI vs AI</span>
+                        </button>
                     </div>
-                    <div class="turn-spinner" id="turn-spinner" style="display: none;">
-                        <i class="fa-solid fa-circle-notch fa-spin"></i>
-                    </div>
-                </div>
 
-                <!-- Primary Player Card -->
-                <div class="player-card glass-card active-turn" id="card-red">
-                    <div class="player-header">
-                        <div class="player-avatar avatar-red">
-                            <i id="p1-icon" class="fa-solid fa-user"></i>
-                        </div>
-                        <div class="player-details">
-                            <div class="player-name-row">
-                                <span class="player-name" id="p1-name">Red (You)</span>
-                                <span class="badge badge-player" id="p1-badge">Player 1</span>
-                            </div>
-                            <div class="piece-count-row">
-                                <span class="piece-indicator piece-dot-red"></span>
-                                <span id="p1-pieces-count">12 Pieces</span>
-                                <span class="king-count-tag" id="p1-kings-count">(0 Kings)</span>
+                    <div className="header-actions">
+                        <div className="theme-selector-wrapper" ref={themeWrapperRef}>
+                            <button
+                                id="btn-theme"
+                                className="icon-btn tooltip"
+                                data-tooltip="Change Theme"
+                                onClick={() => setThemeMenuOpen(!themeMenuOpen)}
+                                aria-label="Change Theme"
+                            >
+                                <i className="fa-solid fa-palette"></i>
+                            </button>
+                            <div id="theme-menu" className={`dropdown-menu glass-card ${themeMenuOpen ? 'open' : ''}`}>
+                                {themes.map(t => (
+                                    <button
+                                        key={t.id}
+                                        className={`theme-option ${currentTheme === t.id ? 'active' : ''}`}
+                                        onClick={() => {
+                                            onSelectTheme(t.id);
+                                            setThemeMenuOpen(false);
+                                        }}
+                                    >
+                                        <span className={`theme-dot ${t.dotClass}`}></span>
+                                        {t.name}
+                                    </button>
+                                ))}
                             </div>
                         </div>
-                        <div class="timer-box" id="p1-timer">05:00</div>
-                    </div>
-                    <!-- Captured Pieces Tray (Player's captured black pieces) -->
-                    <div class="captured-tray" id="p1-captured-tray" title="Black pieces captured by Red">
-                        <span class="tray-label">Captured:</span>
-                        <div class="tray-pieces" id="p1-captured-pieces"></div>
-                    </div>
-                </div>
 
-                <!-- Game Action Control Buttons -->
-                <div class="action-buttons-grid">
-                    <button id="btn-hint" class="btn btn-secondary tooltip" data-tooltip="Show Recommended Move">
-                        <i class="fa-solid fa-lightbulb"></i>
-                        <span>Hint</span>
-                    </button>
-                    <button id="btn-undo" class="btn btn-secondary tooltip" data-tooltip="Undo Last Move">
-                        <i class="fa-solid fa-arrow-rotate-left"></i>
-                        <span>Undo</span>
-                    </button>
-                    <button id="btn-restart" class="btn btn-secondary tooltip" data-tooltip="Restart Current Board">
-                        <i class="fa-solid fa-arrows-rotate"></i>
-                        <span>Restart</span>
-                    </button>
-                    <button id="btn-flip" class="btn btn-secondary tooltip" data-tooltip="Flip Board View">
-                        <i class="fa-solid fa-arrows-up-down"></i>
-                        <span>Flip</span>
-                    </button>
-                </div>
-            </section>
-
-            <!-- Center Stage: The 3D Checkers Board -->
-            <section class="game-arena">
-                <!-- AI vs AI Live Simulation Control Bar -->
-                <div class="eve-controls-bar glass-card" id="eve-controls" style="display: none;">
-                    <div class="eve-status-badge">
-                        <i class="fa-solid fa-microchip"></i>
-                        <span>AI Battle Simulator</span>
-                    </div>
-                    <div class="eve-actions">
-                        <button id="btn-eve-play-pause" class="btn btn-primary btn-sm">
-                            <i class="fa-solid fa-play"></i> <span id="eve-play-text">Start Battle</span>
+                        <button
+                            id="btn-sound"
+                            className="icon-btn tooltip"
+                            data-tooltip={soundEnabled ? "Mute Audio" : "Unmute Audio"}
+                            onClick={onToggleSound}
+                            aria-label="Toggle Sound"
+                        >
+                            <i className={`fa-solid ${soundEnabled ? 'fa-volume-high' : 'fa-volume-xmark'}`}></i>
                         </button>
-                        <button id="btn-eve-step" class="btn btn-secondary btn-sm" title="Advance 1 AI Move">
-                            <i class="fa-solid fa-forward-step"></i> <span>Step</span>
+
+                        <button
+                            id="btn-rules"
+                            className="icon-btn tooltip"
+                            data-tooltip="Game Rules"
+                            onClick={onOpenRules}
+                            aria-label="Game Rules"
+                        >
+                            <i className="fa-solid fa-circle-question"></i>
                         </button>
-                        <div class="eve-speed-picker">
-                            <span class="speed-label">Speed:</span>
-                            <button class="speed-btn" data-speed="800">0.5x</button>
-                            <button class="speed-btn active" data-speed="400">1x</button>
-                            <button class="speed-btn" data-speed="150">2x</button>
-                            <button class="speed-btn" data-speed="30">Max</button>
-                        </div>
-                    </div>
-                </div>
 
-                <div class="board-perspective-wrapper">
-                    <!-- Board Outer Frame -->
-                    <div class="board-frame" id="board-frame">
-                        <!-- Top Board Edge Coordinates (A-H) -->
-                        <div class="board-coords coords-top">
-                            <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span>
-                        </div>
-                        <!-- Left Board Edge Coordinates (8-1) -->
-                        <div class="board-coords coords-left">
-                            <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
-                        </div>
-
-                        <!-- 8x8 Playable Board Grid -->
-                        <div class="board-grid" id="board-grid" role="grid" aria-label="Checkers Board">
-                            <!-- Injected dynamically via board.js -->
-                        </div>
-
-                        <!-- Right Board Edge Coordinates -->
-                        <div class="board-coords coords-right">
-                            <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
-                        </div>
-                        <!-- Bottom Board Edge Coordinates -->
-                        <div class="board-coords coords-bottom">
-                            <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span>
-                        </div>
-                    </div>
-                </div>
-                <!-- Multi-Jump alert banner -->
-                <div id="multi-jump-alert" class="multi-jump-banner" style="display: none;">
-                    <i class="fa-solid fa-bolt"></i> Multi-Jump in progress! Continue jumping with highlighted piece.
-                </div>
-            </section>
-
-            <!-- Right Panel: Move History, Stats & AI Inspector -->
-            <section class="game-sidebar right-sidebar">
-                <!-- Move History Card -->
-                <div class="history-card glass-card">
-                    <div class="history-header">
-                        <div class="section-title">
-                            <i class="fa-solid fa-list-ol"></i>
-                            <span>Move History</span>
-                        </div>
-                        <span class="move-count-badge" id="move-counter">0 moves</span>
-                    </div>
-
-                    <div class="history-table-container" id="history-scroll-area">
-                        <table class="history-table" id="history-table">
-                            <thead>
-                                <tr>
-                                    <th>#</th>
-                                    <th>Red</th>
-                                    <th>Black</th>
-                                </tr>
-                            </thead>
-                            <tbody id="history-tbody">
-                                <tr class="empty-history-placeholder">
-                                    <td colspan="3">No moves made yet</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Match Info & Rules Badge -->
-                <div class="match-info-card glass-card">
-                    <div class="info-row">
-                        <span class="info-label"><i class="fa-solid fa-gamepad"></i> Mode:</span>
-                        <span class="info-val" id="info-game-mode">Player vs AI</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label"><i class="fa-solid fa-brain"></i> AI Engine:</span>
-                        <span class="info-val" id="info-ai-level">Minimax α-β</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label"><i class="fa-solid fa-shield-halved"></i> Captures:</span>
-                        <span class="info-val highlight-green" id="info-mandatory">Mandatory</span>
-                    </div>
-                </div>
-            </section>
-        </main>
-    </div>
-
-    <!-- Modal: New Game Setup -->
-    <div id="modal-settings" class="modal-backdrop">
-        <div class="modal-content glass-card modal-slide-in">
-            <div class="modal-header">
-                <h2><i class="fa-solid fa-chess-board"></i> New Game Setup</h2>
-                <button class="modal-close" id="btn-close-settings">&times;</button>
-            </div>
-            <div class="modal-body">
-                <!-- Game Mode Selection -->
-                <div class="setting-group">
-                    <label class="setting-label">Game Mode</label>
-                    <div class="radio-cards-grid" id="mode-selector">
-                        <div class="radio-card active" data-val="pve">
-                            <i class="fa-solid fa-robot"></i>
-                            <h4>vs AI Bot</h4>
-                            <p>Challenge the Minimax AI</p>
-                        </div>
-                        <div class="radio-card" data-val="pvp">
-                            <i class="fa-solid fa-user-group"></i>
-                            <h4>Local 2-Player</h4>
-                            <p>Pass & Play with a friend</p>
-                        </div>
-                        <div class="radio-card" data-val="eve">
-                            <i class="fa-solid fa-microchip"></i>
-                            <h4>AI vs AI</h4>
-                            <p>Watch two bots battle</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- AI Difficulty (visible if PvE or EvE) -->
-                <div class="setting-group" id="group-difficulty">
-                    <label class="setting-label">AI Difficulty Level</label>
-                    <div class="difficulty-buttons-grid">
-                        <button class="diff-btn" data-diff="easy">
-                            <span class="diff-title">Easy</span>
-                            <span class="diff-desc">Casual &bull; 2-ply</span>
-                        </button>
-                        <button class="diff-btn active" data-diff="medium">
-                            <span class="diff-title">Medium</span>
-                            <span class="diff-desc">Tactical &bull; 4-ply</span>
-                        </button>
-                        <button class="diff-btn" data-diff="hard">
-                            <span class="diff-title">Hard</span>
-                            <span class="diff-desc">Strategic &bull; 5-ply</span>
-                        </button>
-                        <button class="diff-btn" data-diff="master">
-                            <span class="diff-title">Master</span>
-                            <span class="diff-desc">Deep Search &bull; 6-ply</span>
+                        <button
+                            id="btn-open-settings"
+                            className="btn btn-primary glow-button"
+                            onClick={onOpenSettings}
+                        >
+                            <i className="fa-solid fa-gear"></i>
+                            <span>Custom Game</span>
                         </button>
                     </div>
-                </div>
+                </header>
+            );
+        }
 
-                <!-- Player Side / Color Selection -->
-                <div class="setting-group" id="group-player-side">
-                    <label class="setting-label">Play As</label>
-                    <div class="side-selector-grid">
-                        <button class="side-btn active" data-side="red">
-                            <span class="piece-indicator piece-dot-red"></span>
-                            <span>Red (Moves 1st)</span>
-                        </button>
-                        <button class="side-btn" data-side="black">
-                            <span class="piece-indicator piece-dot-black"></span>
-                            <span>Black (Moves 2nd)</span>
-                        </button>
-                    </div>
-                </div>
+        // =========================================================================
+        // 2. PlayerCard Component
+        // =========================================================================
+        function PlayerCard({
+            color,
+            name,
+            badgeText,
+            badgeClass = '',
+            iconClass = 'fa-solid fa-user',
+            pieceCount = 12,
+            kingCount = 0,
+            capturedPieces = [],
+            capturedColor = 'black',
+            timerSeconds = 300,
+            isActiveTurn = false,
+            cardId = ''
+        }) {
+            const formatTime = (secs) => {
+                const m = Math.floor(secs / 60);
+                const s = secs % 60;
+                return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            };
 
-                <!-- Rules Options -->
-                <div class="setting-group">
-                    <label class="setting-label">Rules Configuration</label>
-                    <div class="toggle-option-row">
-                        <div class="toggle-info">
-                            <span class="toggle-title">Mandatory Captures (Jumping)</span>
-                            <span class="toggle-desc">Official checkers rule: players must capture when possible</span>
+            return (
+                <div
+                    className={`player-card glass-card ${isActiveTurn ? 'active-turn' : ''}`}
+                    id={cardId}
+                >
+                    <div className="player-header">
+                        <div className={`player-avatar avatar-${color}`}>
+                            <i className={iconClass}></i>
                         </div>
-                        <label class="switch">
-                            <input type="checkbox" id="check-mandatory-jumps" checked>
-                            <span class="slider"></span>
-                        </label>
+                        <div className="player-details">
+                            <div className="player-name-row">
+                                <span className="player-name">{name}</span>
+                                {badgeText && (
+                                    <span className={`badge ${badgeClass}`}>{badgeText}</span>
+                                )}
+                            </div>
+                            <div className="piece-count-row">
+                                <span className={`piece-indicator piece-dot-${color}`}></span>
+                                <span>{pieceCount} {pieceCount === 1 ? 'Piece' : 'Pieces'}</span>
+                                <span className="king-count-tag">({kingCount} {kingCount === 1 ? 'King' : 'Kings'})</span>
+                            </div>
+                        </div>
+                        <div className="timer-box">
+                            {formatTime(timerSeconds)}
+                        </div>
+                    </div>
+
+                    <div className="captured-tray" title={`Captured ${capturedColor} pieces`}>
+                        <span className="tray-label">Captured:</span>
+                        <div className="tray-pieces">
+                            {capturedPieces.map((_, idx) => (
+                                <div
+                                    key={idx}
+                                    className={`tray-mini-piece ${capturedColor}`}
+                                    title={`Captured ${capturedColor} piece`}
+                                ></div>
+                            ))}
+                            {capturedPieces.length === 0 && (
+                                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>None</span>
+                            )}
+                        </div>
                     </div>
                 </div>
-            </div>
+            );
+        }
 
-            <div class="modal-footer">
-                <button class="btn btn-secondary" id="btn-cancel-settings">Cancel</button>
-                <button class="btn btn-primary glow-button" id="btn-start-game">
-                    <i class="fa-solid fa-play"></i>
-                    <span>Start Game</span>
-                </button>
-            </div>
-        </div>
-    </div>
+        // =========================================================================
+        // 3. StatusBanner Component
+        // =========================================================================
+        function StatusBanner({
+            turn = 'red',
+            isAiThinking = false,
+            gameOver = false,
+            winner = null,
+            winReason = '',
+            multiJumpContinuing = false
+        }) {
+            let title = `${turn === 'red' ? 'Red' : 'Black'}'s Turn`;
+            let subtitle = 'Current Move';
 
-    <!-- Modal: Game Rules & Guide -->
-    <div id="modal-rules" class="modal-backdrop">
-        <div class="modal-content glass-card modal-slide-in rules-modal">
-            <div class="modal-header">
-                <h2><i class="fa-solid fa-book-open"></i> Checkers Rules & Guide</h2>
-                <button class="modal-close" id="btn-close-rules">&times;</button>
-            </div>
-            <div class="modal-body rules-content">
-                <div class="rule-section">
-                    <h3><i class="fa-solid fa-chess-pawn"></i> Basic Movement</h3>
-                    <p>Standard pieces (Men) move <strong>1 square diagonally forward</strong> onto an unoccupied dark square.</p>
-                </div>
-                <div class="rule-section">
-                    <h3><i class="fa-solid fa-burst"></i> Capturing & Multi-Jumps</h3>
-                    <p>You can capture an opponent's piece by jumping diagonally over it into an adjacent empty square. If another jump is immediately available from that landing square, you must continue jumping (<strong>multi-jump</strong>) in the same turn!</p>
-                </div>
-                <div class="rule-section">
-                    <h3><i class="fa-solid fa-crown"></i> King Promotion</h3>
-                    <p>When a piece reaches the farthest opposite row (row 8 or 1), it is crowned a <strong>King</strong>. Kings can move and capture both <strong>forwards and backwards</strong> diagonally.</p>
-                </div>
-                <div class="rule-section">
-                    <h3><i class="fa-solid fa-trophy"></i> Winning the Game</h3>
-                    <p>You win by capturing all of your opponent's pieces, or by blocking them so they have no legal moves left.</p>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn btn-primary" id="btn-got-rules">Got It!</button>
-            </div>
-        </div>
-    </div>
+            if (gameOver) {
+                subtitle = 'Match Finished';
+                if (winner === 'draw') {
+                    title = 'Match Drawn';
+                } else {
+                    title = `${winner === 'red' ? 'Red' : 'Black'} Won!`;
+                }
+            } else if (isAiThinking) {
+                subtitle = 'AI Engine';
+                title = `${turn === 'red' ? 'Red' : 'Black'} is thinking...`;
+            }
 
-    <!-- Modal: Victory / Game Over -->
-    <div id="modal-gameover" class="modal-backdrop">
-        <div class="modal-content glass-card modal-slide-in gameover-modal text-center">
-            <div class="victory-crown-animation" id="victory-icon-container">
-                <i class="fa-solid fa-trophy trophy-glow"></i>
-            </div>
-            <h2 id="gameover-title" class="gameover-title">Red Wins!</h2>
-            <p id="gameover-subtitle" class="gameover-subtitle">All opponent pieces captured.</p>
+            return (
+                <div className="status-banner-container">
+                    <div className="status-banner glass-card" id="status-banner">
+                        <div
+                            className="status-indicator-dot"
+                            style={{
+                                background: gameOver ? (winner === 'red' ? '#ef4444' : winner === 'black' ? '#64748b' : '#fbbf24') : (turn === 'red' ? '#ef4444' : '#64748b'),
+                                boxShadow: `0 0 10px ${turn === 'red' ? '#ef4444' : '#64748b'}`
+                            }}
+                            id="turn-indicator-dot"
+                        ></div>
+                        <div className="status-text-content">
+                            <span className="status-subtitle">{subtitle}</span>
+                            <span className="status-title" id="status-text">{title}</span>
+                        </div>
+                        {isAiThinking && (
+                            <div className="turn-spinner" id="turn-spinner">
+                                <i className="fa-solid fa-circle-notch fa-spin"></i>
+                            </div>
+                        )}
+                    </div>
 
-            <div class="gameover-stats-grid">
-                <div class="stat-box">
-                    <span class="stat-number" id="stat-total-moves">24</span>
-                    <span class="stat-label">Total Moves</span>
+                    {multiJumpContinuing && !gameOver && (
+                        <div className="multi-jump-banner" id="multi-jump-alert">
+                            <i className="fa-solid fa-bolt"></i> Multi-Jump in progress! Continue jumping with the active piece.
+                        </div>
+                    )}
                 </div>
-                <div class="stat-box">
-                    <span class="stat-number" id="stat-captures">12</span>
-                    <span class="stat-label">Captures</span>
-                </div>
-                <div class="stat-box">
-                    <span class="stat-number" id="stat-duration">03:45</span>
-                    <span class="stat-label">Duration</span>
-                </div>
-            </div>
+            );
+        }
 
-            <div class="modal-footer justify-center">
-                <button class="btn btn-secondary" id="btn-gameover-review">Review Board</button>
-                <button class="btn btn-primary glow-button" id="btn-gameover-newgame">
-                    <i class="fa-solid fa-play"></i> Play Again
-                </button>
-            </div>
-        </div>
-    </div>
+        // =========================================================================
+        // 4. Board Component
+        // =========================================================================
+        function Board({
+            board = [],
+            turn = 'red',
+            legalMoves = [],
+            selectedPos = null,
+            onSelectSquare,
+            onMove,
+            lastMove = null,
+            hintMove = null,
+            isFlipped = false,
+            activeJumpPiece = null,
+            disabled = false
+        }) {
+            const [draggedPos, setDraggedPos] = useState(null);
 
-    <!-- Scripts -->
-    <script src="/static/js/audio.js"></script>
-    <script src="/static/js/board.js"></script>
-    <script src="/static/js/main.js"></script>
+            const isDark = (r, c) => (r + c) % 2 === 1;
+
+            const currentSquareMoves = selectedPos
+                ? legalMoves.filter(m => m.from[0] === selectedPos[0] && m.from[1] === selectedPos[1])
+                : [];
+
+            const handleSquareClick = (r, c) => {
+                if (disabled) return;
+
+                const piece = board[r]?.[c] || 0;
+                const pieceColor = (piece === 1 || piece === 2) ? 'red' : (piece === -1 || piece === -2) ? 'black' : null;
+
+                if (selectedPos) {
+                    const matchedMove = currentSquareMoves.find(m => m.to[0] === r && m.to[1] === c);
+                    if (matchedMove) {
+                        onMove(selectedPos, [r, c]);
+                        return;
+                    }
+                }
+
+                if (pieceColor === turn) {
+                    if (activeJumpPiece && (r !== activeJumpPiece[0] || c !== activeJumpPiece[1])) {
+                        return;
+                    }
+                    onSelectSquare([r, c]);
+                } else {
+                    if (selectedPos && !activeJumpPiece) {
+                        onSelectSquare(null);
+                    }
+                }
+            };
+
+            const handleDragStart = (e, r, c) => {
+                if (disabled) {
+                    e.preventDefault();
+                    return;
+                }
+                const piece = board[r]?.[c] || 0;
+                const pieceColor = (piece === 1 || piece === 2) ? 'red' : (piece === -1 || piece === -2) ? 'black' : null;
+
+                if (pieceColor !== turn) {
+                    e.preventDefault();
+                    return;
+                }
+                if (activeJumpPiece && (r !== activeJumpPiece[0] || c !== activeJumpPiece[1])) {
+                    e.preventDefault();
+                    return;
+                }
+
+                setDraggedPos([r, c]);
+                onSelectSquare([r, c]);
+                e.dataTransfer.setData('text/plain', JSON.stringify({ r, c }));
+                e.dataTransfer.effectAllowed = 'move';
+            };
+
+            const handleDragOver = (e, r, c) => {
+                if (isDark(r, c)) {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                }
+            };
+
+            const handleDrop = (e, r, c) => {
+                e.preventDefault();
+                let fromPos = draggedPos;
+                if (!fromPos) {
+                    try {
+                        const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+                        fromPos = [data.r, data.c];
+                    } catch (err) {}
+                }
+                if (!fromPos) return;
+
+                const validMovesFrom = legalMoves.filter(m => m.from[0] === fromPos[0] && m.from[1] === fromPos[1]);
+                const matchedMove = validMovesFrom.find(m => m.to[0] === r && m.to[1] === c);
+
+                if (matchedMove) {
+                    onMove(fromPos, [r, c]);
+                }
+                setDraggedPos(null);
+            };
+
+            const handleDragEnd = () => {
+                setDraggedPos(null);
+            };
+
+            const rowIndices = isFlipped ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+            const colIndices = isFlipped ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+
+            const colLabels = isFlipped ? ['H', 'G', 'F', 'E', 'D', 'C', 'B', 'A'] : ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+            const rowLabels = isFlipped ? ['1', '2', '3', '4', '5', '6', '7', '8'] : ['8', '7', '6', '5', '4', '3', '2', '1'];
+
+            const hasAnyJumps = legalMoves.some(m => m.is_jump);
+
+            return (
+                <div className="board-perspective-wrapper">
+                    <div className={`board-frame ${isFlipped ? 'flipped' : ''}`} id="board-frame">
+                        <div className="board-coords coords-top">
+                            {colLabels.map(l => <span key={l}>{l}</span>)}
+                        </div>
+
+                        <div className="board-coords coords-left">
+                            {rowLabels.map(l => <span key={l}>{l}</span>)}
+                        </div>
+
+                        <div className="board-grid" id="board-grid" role="grid" aria-label="Checkers Board">
+                            {rowIndices.map(r => (
+                                colIndices.map(c => {
+                                    const dark = isDark(r, c);
+                                    const pieceVal = board[r]?.[c] || 0;
+                                    const isRed = pieceVal === 1 || pieceVal === 2;
+                                    const isBlack = pieceVal === -1 || pieceVal === -2;
+                                    const isKingPiece = pieceVal === 2 || pieceVal === -2;
+                                    const pieceColor = isRed ? 'red' : isBlack ? 'black' : null;
+
+                                    const isSelected = selectedPos && selectedPos[0] === r && selectedPos[1] === c;
+                                    const moveTarget = currentSquareMoves.find(m => m.to[0] === r && m.to[1] === c);
+                                    const isLegalMove = !!moveTarget;
+                                    const isJumpMove = moveTarget?.is_jump;
+
+                                    const isLastMoveSquare = lastMove && ((lastMove.from[0] === r && lastMove.from[1] === c) || (lastMove.to[0] === r && lastMove.to[1] === c));
+                                    const isHintTarget = hintMove && (hintMove.to[0] === r && hintMove.to[1] === c);
+                                    const isHintOrigin = hintMove && (hintMove.from[0] === r && hintMove.from[1] === c);
+
+                                    const pieceLegalMoves = (!disabled && pieceColor === turn)
+                                        ? legalMoves.filter(m => m.from[0] === r && m.from[1] === c)
+                                        : [];
+                                    const hasLegalMovesAsTurn = pieceLegalMoves.length > 0;
+                                    const isMandatoryJumper = hasAnyJumps && pieceLegalMoves.some(m => m.is_jump);
+                                    const isDraggingThis = draggedPos && draggedPos[0] === r && draggedPos[1] === c;
+
+                                    let squareClasses = `board-square ${dark ? 'dark-square' : 'light-square'}`;
+                                    if (isSelected) squareClasses += ' selected-origin';
+                                    if (isLegalMove) squareClasses += isJumpMove ? ' jump-target' : ' valid-target';
+                                    if (isLastMoveSquare) squareClasses += ' last-move-square';
+                                    if (isHintTarget || isHintOrigin) squareClasses += ' hint-target';
+
+                                    let pieceClasses = 'checker-piece';
+                                    if (pieceColor === 'red') pieceClasses += ' red-piece';
+                                    if (pieceColor === 'black') pieceClasses += ' black-piece';
+                                    if (isKingPiece) pieceClasses += ' is-king';
+                                    if (isSelected) pieceClasses += ' piece-selected';
+                                    if (hasLegalMovesAsTurn) pieceClasses += ' piece-selectable';
+                                    if (isMandatoryJumper) pieceClasses += ' piece-mandatory-jump';
+                                    if (isDraggingThis) pieceClasses += ' dragging';
+
+                                    return (
+                                        <div
+                                            key={`${r}-${c}`}
+                                            className={squareClasses}
+                                            data-row={r}
+                                            data-col={c}
+                                            onClick={() => handleSquareClick(r, c)}
+                                            onDragOver={(e) => handleDragOver(e, r, c)}
+                                            onDrop={(e) => handleDrop(e, r, c)}
+                                        >
+                                            {pieceVal !== 0 && (
+                                                <div
+                                                    className={pieceClasses}
+                                                    draggable={hasLegalMovesAsTurn}
+                                                    onDragStart={(e) => handleDragStart(e, r, c)}
+                                                    onDragEnd={handleDragEnd}
+                                                >
+                                                    {isKingPiece && (
+                                                        <i className="fa-solid fa-crown king-crown-icon"></i>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })
+                            ))}
+                        </div>
+
+                        <div className="board-coords coords-right">
+                            {rowLabels.map(l => <span key={l}>{l}</span>)}
+                        </div>
+
+                        <div className="board-coords coords-bottom">
+                            {colLabels.map(l => <span key={l}>{l}</span>)}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // =========================================================================
+        // 5. ActionControls Component
+        // =========================================================================
+        function ActionControls({
+            gameMode = 'pve',
+            onHint,
+            onUndo,
+            onRestart,
+            onFlip,
+            canUndo = false,
+            canHint = true,
+            isEvePlaying = false,
+            onEvePlayPause,
+            onEveStep,
+            eveSpeedMs = 400,
+            onEveSpeedChange,
+            disabled = false
+        }) {
+            const speeds = [
+                { label: '0.5x', val: 800 },
+                { label: '1x', val: 400 },
+                { label: '2x', val: 150 },
+                { label: 'Max', val: 30 }
+            ];
+
+            return (
+                <div className="controls-wrapper">
+                    <div className="action-buttons-grid">
+                        <button
+                            id="btn-hint"
+                            className="btn btn-secondary tooltip"
+                            data-tooltip="Show Recommended Move"
+                            onClick={onHint}
+                            disabled={disabled || !canHint}
+                        >
+                            <i className="fa-solid fa-lightbulb"></i>
+                            <span>Hint</span>
+                        </button>
+                        <button
+                            id="btn-undo"
+                            className="btn btn-secondary tooltip"
+                            data-tooltip="Undo Last Move"
+                            onClick={onUndo}
+                            disabled={disabled || !canUndo}
+                        >
+                            <i className="fa-solid fa-arrow-rotate-left"></i>
+                            <span>Undo</span>
+                        </button>
+                        <button
+                            id="btn-restart"
+                            className="btn btn-secondary tooltip"
+                            data-tooltip="Restart Current Board"
+                            onClick={onRestart}
+                        >
+                            <i className="fa-solid fa-arrows-rotate"></i>
+                            <span>Restart</span>
+                        </button>
+                        <button
+                            id="btn-flip"
+                            className="btn btn-secondary tooltip"
+                            data-tooltip="Flip Board View"
+                            onClick={onFlip}
+                        >
+                            <i className="fa-solid fa-arrows-up-down"></i>
+                            <span>Flip</span>
+                        </button>
+                    </div>
+
+                    {gameMode === 'eve' && (
+                        <div className="eve-controls-bar glass-card modal-slide-in" id="eve-controls">
+                            <div className="eve-status-badge">
+                                <i className="fa-solid fa-microchip"></i>
+                                <span>AI Battle Simulator</span>
+                            </div>
+                            <div className="eve-actions">
+                                <button
+                                    id="btn-eve-play-pause"
+                                    className="btn btn-primary btn-sm"
+                                    onClick={onEvePlayPause}
+                                >
+                                    <i className={`fa-solid ${isEvePlaying ? 'fa-pause' : 'fa-play'}`}></i>
+                                    <span>{isEvePlaying ? 'Pause Battle' : 'Start Battle'}</span>
+                                </button>
+                                <button
+                                    id="btn-eve-step"
+                                    className="btn btn-secondary btn-sm"
+                                    title="Advance 1 AI Move"
+                                    onClick={onEveStep}
+                                    disabled={isEvePlaying}
+                                >
+                                    <i className="fa-solid fa-forward-step"></i>
+                                    <span>Step</span>
+                                </button>
+                                <div className="eve-speed-picker">
+                                    <span className="speed-label">Speed:</span>
+                                    {speeds.map(s => (
+                                        <button
+                                            key={s.label}
+                                            className={`speed-btn ${eveSpeedMs === s.val ? 'active' : ''}`}
+                                            onClick={() => onEveSpeedChange(s.val)}
+                                        >
+                                            {s.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // =========================================================================
+        // 6. MoveHistory Component
+        // =========================================================================
+        function MoveHistory({
+            history = [],
+            gameMode = 'pve',
+            aiDifficulty = 'medium',
+            mandatoryJumps = true
+        }) {
+            const scrollRef = useRef(null);
+
+            const rounds = [];
+            for (let i = 0; i < history.length; i += 2) {
+                rounds.push({
+                    roundNumber: Math.floor(i / 2) + 1,
+                    redMove: history[i] || null,
+                    blackMove: history[i + 1] || null
+                });
+            }
+
+            useEffect(() => {
+                if (scrollRef.current) {
+                    scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+                }
+            }, [history.length]);
+
+            const modeLabel = gameMode === 'pve' ? 'Player vs AI' : gameMode === 'pvp' ? 'Local 2-Player' : 'AI vs AI';
+            const diffLabel = aiDifficulty.charAt(0).toUpperCase() + aiDifficulty.slice(1);
+
+            const copyHistory = () => {
+                if (history.length === 0) return;
+                const text = rounds.map(r => {
+                    const red = r.redMove ? r.redMove.notation : '';
+                    const black = r.blackMove ? r.blackMove.notation : '';
+                    return `${r.roundNumber}. ${red} ${black}`;
+                }).join('\n');
+
+                navigator.clipboard?.writeText(text).then(() => {
+                    alert('Move history copied to clipboard!');
+                }).catch(() => {});
+            };
+
+            return (
+                <div className="history-sidebar-container">
+                    <div className="history-card glass-card">
+                        <div className="history-header">
+                            <div className="section-title">
+                                <i className="fa-solid fa-list-ol"></i>
+                                <span>Move History</span>
+                            </div>
+                            <div className="history-actions-row">
+                                <span className="move-count-badge" id="move-counter">
+                                    {history.length} {history.length === 1 ? 'move' : 'moves'}
+                                </span>
+                                {history.length > 0 && (
+                                    <button
+                                        className="icon-btn tooltip"
+                                        style={{ width: '28px', height: '28px', fontSize: '0.8rem' }}
+                                        data-tooltip="Copy Move Log"
+                                        onClick={copyHistory}
+                                        aria-label="Copy History"
+                                    >
+                                        <i className="fa-solid fa-copy"></i>
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="history-table-container" ref={scrollRef} id="history-scroll-area">
+                            <table className="history-table" id="history-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Red</th>
+                                        <th>Black</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history-tbody">
+                                    {rounds.length === 0 ? (
+                                        <tr className="empty-history-placeholder">
+                                            <td colSpan="3">No moves made yet</td>
+                                        </tr>
+                                    ) : (
+                                        rounds.map(r => (
+                                            <tr key={r.roundNumber} className="history-row">
+                                                <td>{r.roundNumber}</td>
+                                                <td className={r.redMove?.captured?.length ? 'history-move-jump' : (r.redMove?.promotion ? 'history-move-king' : '')}>
+                                                    {r.redMove ? (
+                                                        <span>
+                                                            {r.redMove.notation}
+                                                            {r.redMove.promotion && ' 👑'}
+                                                        </span>
+                                                    ) : '-'}
+                                                </td>
+                                                <td className={r.blackMove?.captured?.length ? 'history-move-jump' : (r.blackMove?.promotion ? 'history-move-king' : '')}>
+                                                    {r.blackMove ? (
+                                                        <span>
+                                                            {r.blackMove.notation}
+                                                            {r.blackMove.promotion && ' 👑'}
+                                                        </span>
+                                                    ) : '-'}
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div className="match-info-card glass-card">
+                        <div className="info-row">
+                            <span className="info-label"><i className="fa-solid fa-gamepad"></i> Mode:</span>
+                            <span className="info-val" id="info-game-mode">{modeLabel}</span>
+                        </div>
+                        <div className="info-row">
+                            <span className="info-label"><i className="fa-solid fa-brain"></i> AI Engine:</span>
+                            <span className="info-val" id="info-ai-level">
+                                {gameMode === 'pvp' ? 'Human vs Human' : `${diffLabel} (Minimax α-β)`}
+                            </span>
+                        </div>
+                        <div className="info-row">
+                            <span className="info-label"><i className="fa-solid fa-shield-halved"></i> Captures:</span>
+                            <span className={`info-val ${mandatoryJumps ? 'highlight-green' : ''}`} id="info-mandatory">
+                                {mandatoryJumps ? 'Mandatory' : 'Optional'}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // =========================================================================
+        // 7. SettingsModal Component
+        // =========================================================================
+        function SettingsModal({
+            isOpen = false,
+            onClose,
+            onStartGame,
+            currentSettings = {
+                mode: 'pve',
+                playerColor: 'red',
+                aiDifficulty: 'medium',
+                mandatoryJumps: true
+            }
+        }) {
+            const [mode, setMode] = useState(currentSettings.mode);
+            const [playerColor, setPlayerColor] = useState(currentSettings.playerColor);
+            const [difficulty, setDifficulty] = useState(currentSettings.aiDifficulty);
+            const [mandatoryJumps, setMandatoryJumps] = useState(currentSettings.mandatoryJumps);
+
+            useEffect(() => {
+                if (isOpen) {
+                    setMode(currentSettings.mode);
+                    setPlayerColor(currentSettings.playerColor);
+                    setDifficulty(currentSettings.aiDifficulty);
+                    setMandatoryJumps(currentSettings.mandatoryJumps);
+                }
+            }, [isOpen, currentSettings]);
+
+            const handleStart = () => {
+                onStartGame({
+                    mode,
+                    playerColor,
+                    difficulty,
+                    mandatoryJumps
+                });
+                onClose();
+            };
+
+            return (
+                <div className={`modal-backdrop ${isOpen ? 'open' : ''}`} id="modal-settings">
+                    <div className="modal-content glass-card modal-slide-in">
+                        <div className="modal-header">
+                            <h2><i className="fa-solid fa-chess-board"></i> New Game Setup</h2>
+                            <button className="modal-close" onClick={onClose} aria-label="Close Modal">&times;</button>
+                        </div>
+                        <div className="modal-body">
+                            <div className="setting-group">
+                                <label className="setting-label">Game Mode</label>
+                                <div className="radio-cards-grid" id="mode-selector">
+                                    <div
+                                        className={`radio-card ${mode === 'pve' ? 'active' : ''}`}
+                                        onClick={() => setMode('pve')}
+                                    >
+                                        <i className="fa-solid fa-robot"></i>
+                                        <h4>vs AI Bot</h4>
+                                        <p>Challenge the Minimax AI</p>
+                                    </div>
+                                    <div
+                                        className={`radio-card ${mode === 'pvp' ? 'active' : ''}`}
+                                        onClick={() => setMode('pvp')}
+                                    >
+                                        <i className="fa-solid fa-user-group"></i>
+                                        <h4>Local 2-Player</h4>
+                                        <p>Pass & Play with a friend</p>
+                                    </div>
+                                    <div
+                                        className={`radio-card ${mode === 'eve' ? 'active' : ''}`}
+                                        onClick={() => setMode('eve')}
+                                    >
+                                        <i className="fa-solid fa-microchip"></i>
+                                        <h4>AI vs AI</h4>
+                                        <p>Watch two bots battle</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {mode !== 'pvp' && (
+                                <div className="setting-group" id="group-difficulty">
+                                    <label className="setting-label">AI Difficulty Level</label>
+                                    <div className="difficulty-buttons-grid">
+                                        {[
+                                            { key: 'easy', title: 'Easy', desc: 'Casual • 2-ply' },
+                                            { key: 'medium', title: 'Medium', desc: 'Tactical • 4-ply' },
+                                            { key: 'hard', title: 'Hard', desc: 'Strategic • 5-ply' },
+                                            { key: 'master', title: 'Master', desc: 'Deep Search • 6-ply' }
+                                        ].map(d => (
+                                            <button
+                                                key={d.key}
+                                                className={`diff-btn ${difficulty === d.key ? 'active' : ''}`}
+                                                onClick={() => setDifficulty(d.key)}
+                                            >
+                                                <span className="diff-title">{d.title}</span>
+                                                <span className="diff-desc">{d.desc}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {mode === 'pve' && (
+                                <div className="setting-group" id="group-player-side">
+                                    <label className="setting-label">Play As</label>
+                                    <div className="side-selector-grid">
+                                        <button
+                                            className={`side-btn ${playerColor === 'red' ? 'active' : ''}`}
+                                            onClick={() => setPlayerColor('red')}
+                                        >
+                                            <span className="piece-indicator piece-dot-red"></span>
+                                            <span>Red (Moves 1st)</span>
+                                        </button>
+                                        <button
+                                            className={`side-btn ${playerColor === 'black' ? 'active' : ''}`}
+                                            onClick={() => setPlayerColor('black')}
+                                        >
+                                            <span className="piece-indicator piece-dot-black"></span>
+                                            <span>Black (Moves 2nd)</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="setting-group">
+                                <label className="setting-label">Rules Configuration</label>
+                                <div className="toggle-option-row">
+                                    <div className="toggle-info">
+                                        <span className="toggle-title">Mandatory Captures (Jumping)</span>
+                                        <span className="toggle-desc">Official draughts rule: players must capture when available</span>
+                                    </div>
+                                    <label className="switch">
+                                        <input
+                                            type="checkbox"
+                                            id="check-mandatory-jumps"
+                                            checked={mandatoryJumps}
+                                            onChange={(e) => setMandatoryJumps(e.target.checked)}
+                                        />
+                                        <span className="slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="modal-footer">
+                            <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
+                            <button className="btn btn-primary glow-button" onClick={handleStart}>
+                                <i className="fa-solid fa-play"></i>
+                                <span>Start Game</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // =========================================================================
+        // 8. RulesModal Component
+        // =========================================================================
+        function RulesModal({ isOpen = false, onClose }) {
+            return (
+                <div className={`modal-backdrop ${isOpen ? 'open' : ''}`} id="modal-rules">
+                    <div className="modal-content glass-card modal-slide-in rules-modal">
+                        <div className="modal-header">
+                            <h2><i className="fa-solid fa-book-open"></i> Checkers Rules & Guide</h2>
+                            <button className="modal-close" onClick={onClose} aria-label="Close Modal">&times;</button>
+                        </div>
+                        <div className="modal-body rules-content">
+                            <div className="rule-section">
+                                <h3><i className="fa-solid fa-chess-pawn"></i> Basic Movement</h3>
+                                <p>Standard pieces (Men) move <strong>1 square diagonally forward</strong> onto an unoccupied dark square.</p>
+                            </div>
+                            <div className="rule-section">
+                                <h3><i className="fa-solid fa-burst"></i> Capturing & Multi-Jumps</h3>
+                                <p>You can capture an opponent piece by jumping diagonally over it into an adjacent empty square. If another jump is immediately available from that landing square, you must continue jumping (<strong>multi-jump</strong>) in the same turn!</p>
+                            </div>
+                            <div className="rule-section">
+                                <h3><i className="fa-solid fa-crown"></i> King Promotion</h3>
+                                <p>When a piece reaches the farthest opposite row (row 8 or 1), it is crowned a <strong>King</strong>. Kings can move and capture both <strong>forwards and backwards</strong> diagonally.</p>
+                            </div>
+                            <div className="rule-section">
+                                <h3><i className="fa-solid fa-shield-halved"></i> Mandatory Captures</h3>
+                                <p>When mandatory jumping is enabled, if any capture is possible on your turn, you must make a capture move.</p>
+                            </div>
+                            <div className="rule-section">
+                                <h3><i className="fa-solid fa-trophy"></i> Winning the Game</h3>
+                                <p>You win by capturing all opponent pieces, or by blocking your opponent so they have no legal moves remaining.</p>
+                            </div>
+                        </div>
+                        <div className="modal-footer">
+                            <button className="btn btn-primary" onClick={onClose}>
+                                <i className="fa-solid fa-check"></i>
+                                <span>Got It!</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // =========================================================================
+        // 9. GameOverModal Component
+        // =========================================================================
+        function GameOverModal({
+            isOpen = false,
+            onClose,
+            onPlayAgain,
+            winner = 'red',
+            winReason = '',
+            stats = { totalMoves: 0, captures: 0, duration: '00:00' }
+        }) {
+            const isDraw = winner === 'draw';
+            const winnerName = isDraw ? 'Match Drawn' : `${winner === 'red' ? 'Red' : 'Black'} Wins!`;
+
+            return (
+                <div className={`modal-backdrop ${isOpen ? 'open' : ''}`} id="modal-gameover">
+                    <div className="modal-content glass-card modal-slide-in gameover-modal text-center">
+                        <div className="victory-crown-animation" id="victory-icon-container">
+                            <i className={`fa-solid ${isDraw ? 'fa-handshake' : 'fa-trophy'} trophy-glow`}></i>
+                        </div>
+                        <h2 id="gameover-title" className="gameover-title">{winnerName}</h2>
+                        <p id="gameover-subtitle" className="gameover-subtitle">{winReason || 'Match concluded.'}</p>
+
+                        <div className="gameover-stats-grid">
+                            <div className="stat-box">
+                                <span className="stat-number" id="stat-total-moves">{stats.totalMoves}</span>
+                                <span className="stat-label">Total Moves</span>
+                            </div>
+                            <div className="stat-box">
+                                <span className="stat-number" id="stat-captures">{stats.captures}</span>
+                                <span className="stat-label">Captures</span>
+                            </div>
+                            <div className="stat-box">
+                                <span className="stat-number" id="stat-duration">{stats.duration}</span>
+                                <span className="stat-label">Duration</span>
+                            </div>
+                        </div>
+
+                        <div className="modal-footer justify-center">
+                            <button className="btn btn-secondary" onClick={onClose} id="btn-gameover-review">
+                                Review Board
+                            </button>
+                            <button className="btn btn-primary glow-button" onClick={onPlayAgain} id="btn-gameover-newgame">
+                                <i className="fa-solid fa-play"></i>
+                                <span>Play Again</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // =========================================================================
+        // 10. Master App Component
+        // =========================================================================
+        function App() {
+            const [gameEngine, setGameEngine] = useState(() => new window.CheckersGameEngine(true));
+            const [aiEngine, setAiEngine] = useState(() => new window.CheckersClientAI('medium'));
+
+            const [gameMode, setGameMode] = useState('pve');
+            const [playerColor, setPlayerColor] = useState('red');
+            const [aiDifficulty, setAiDifficulty] = useState('medium');
+            const [mandatoryJumps, setMandatoryJumps] = useState(true);
+
+            const [board, setBoard] = useState(() => gameEngine.board.map(r => [...r]));
+            const [turn, setTurn] = useState('red');
+            const [legalMoves, setLegalMoves] = useState(() => gameEngine.getLegalMoves('red'));
+            const [selectedPos, setSelectedPos] = useState(null);
+            const [lastMove, setLastMove] = useState(null);
+            const [hintMove, setHintMove] = useState(null);
+            const [activeJumpPiece, setActiveJumpPiece] = useState(null);
+            const [history, setHistory] = useState([]);
+            const [historySnapshots, setHistorySnapshots] = useState([gameEngine.clone()]);
+
+            const [gameOver, setGameOver] = useState(false);
+            const [winner, setWinner] = useState(null);
+            const [winReason, setWinReason] = useState('');
+
+            const [currentTheme, setCurrentTheme] = useState('midnight');
+            const [soundEnabled, setSoundEnabled] = useState(true);
+            const [isFlipped, setIsFlipped] = useState(false);
+
+            const [isEvePlaying, setIsEvePlaying] = useState(false);
+            const [eveSpeedMs, setEveSpeedMs] = useState(400);
+
+            const [p1Seconds, setP1Seconds] = useState(300);
+            const [p2Seconds, setP2Seconds] = useState(300);
+            const [matchStartTime, setMatchStartTime] = useState(Date.now());
+            const [isAiThinking, setIsAiThinking] = useState(false);
+
+            const [rulesOpen, setRulesOpen] = useState(false);
+            const [settingsOpen, setSettingsOpen] = useState(false);
+            const [gameOverOpen, setGameOverOpen] = useState(false);
+
+            const eveTimeoutRef = useRef(null);
+            const timerIntervalRef = useRef(null);
+
+            useEffect(() => {
+                document.body.className = `theme-${currentTheme}`;
+            }, [currentTheme]);
+
+            const syncGameState = useCallback((engine) => {
+                setBoard(engine.board.map(r => [...r]));
+                setTurn(engine.turn);
+                setLegalMoves(engine.getLegalMoves(engine.turn));
+                setActiveJumpPiece(engine.activeJumpPiece ? [...engine.activeJumpPiece] : null);
+                setHistory([...engine.history]);
+                setGameOver(engine.gameOver);
+                setWinner(engine.winner);
+                setWinReason(engine.winReason || '');
+            }, []);
+
+            const startNewGame = useCallback((config = {}) => {
+                const mode = config.mode || gameMode;
+                const pColor = config.playerColor || playerColor;
+                const diff = config.difficulty || aiDifficulty;
+                const mand = config.mandatoryJumps !== undefined ? config.mandatoryJumps : mandatoryJumps;
+
+                if (eveTimeoutRef.current) clearTimeout(eveTimeoutRef.current);
+                if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+                setIsEvePlaying(false);
+                setIsAiThinking(false);
+
+                const newEngine = new window.CheckersGameEngine(mand);
+                const newAi = new window.CheckersClientAI(diff);
+
+                setGameEngine(newEngine);
+                setAiEngine(newAi);
+                setGameMode(mode);
+                setPlayerColor(pColor);
+                setAiDifficulty(diff);
+                setMandatoryJumps(mand);
+
+                setSelectedPos(null);
+                setLastMove(null);
+                setHintMove(null);
+                setHistorySnapshots([newEngine.clone()]);
+                setP1Seconds(300);
+                setP2Seconds(300);
+                setMatchStartTime(Date.now());
+                setGameOverOpen(false);
+
+                if (mode === 'pve') {
+                    setIsFlipped(pColor === 'black');
+                }
+
+                syncGameState(newEngine);
+
+                if (mode === 'pve' && pColor === 'black') {
+                    setIsAiThinking(true);
+                    setTimeout(() => {
+                        const move = newAi.getBestMove(newEngine, 'red');
+                        if (move) {
+                            executeMoveComplete(newEngine, move);
+                        }
+                        setIsAiThinking(false);
+                    }, 500);
+                }
+            }, [gameMode, playerColor, aiDifficulty, mandatoryJumps, syncGameState]);
+
+            useEffect(() => {
+                if (gameOver || gameMode === 'eve') {
+                    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+                    return;
+                }
+
+                timerIntervalRef.current = setInterval(() => {
+                    if (turn === 'red') {
+                        setP1Seconds(prev => Math.max(0, prev - 1));
+                    } else {
+                        setP2Seconds(prev => Math.max(0, prev - 1));
+                    }
+                }, 1000);
+
+                return () => {
+                    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+                };
+            }, [turn, gameOver, gameMode]);
+
+            const handleMoveEffects = useCallback((res) => {
+                if (!soundEnabled || !window.soundEngine) return;
+                if (res.is_promotion) {
+                    window.soundEngine.playKingSound();
+                } else if (res.is_jump) {
+                    window.soundEngine.playCaptureSound();
+                } else {
+                    window.soundEngine.playMoveSound();
+                }
+            }, [soundEnabled]);
+
+            const handleGameOverEffects = useCallback((winColor, reason) => {
+                if (soundEnabled && window.soundEngine) {
+                    window.soundEngine.playVictorySound();
+                }
+                if (winColor !== 'draw' && window.confettiCelebration) {
+                    window.confettiCelebration.start(4500);
+                }
+                setTimeout(() => {
+                    setGameOverOpen(true);
+                }, 600);
+            }, [soundEnabled]);
+
+            const executeMoveComplete = useCallback((engine, move) => {
+                const snapshot = engine.clone();
+                const res = engine.executeCompleteSequenceMove(move);
+
+                if (res.success) {
+                    handleMoveEffects(res);
+                    setHistorySnapshots(prev => [...prev.slice(-99), snapshot]);
+                    setLastMove({ from: move.from, to: move.to });
+                    setHintMove(null);
+                    setSelectedPos(null);
+                    syncGameState(engine);
+
+                    if (res.game_over) {
+                        handleGameOverEffects(res.winner, res.win_reason);
+                    }
+                }
+            }, [handleMoveEffects, handleGameOverEffects, syncGameState]);
+
+            const executeStepMove = useCallback((engine, fromPos, toPos) => {
+                const isStartOfTurn = engine.activeJumpPiece === null;
+                let snapshot = null;
+                if (isStartOfTurn) {
+                    snapshot = engine.clone();
+                }
+
+                const res = engine.makeStepMove(fromPos, toPos);
+
+                if (res.success) {
+                    handleMoveEffects(res);
+                    if (snapshot) {
+                        setHistorySnapshots(prev => [...prev.slice(-99), snapshot]);
+                    }
+                    setLastMove({ from: fromPos, to: toPos });
+                    setHintMove(null);
+
+                    if (res.multi_jump_continuing) {
+                        setSelectedPos([toPos[0], toPos[1]]);
+                    } else {
+                        setSelectedPos(null);
+                    }
+
+                    syncGameState(engine);
+
+                    if (res.game_over) {
+                        handleGameOverEffects(res.winner, res.win_reason);
+                        return;
+                    }
+
+                    if (gameMode === 'pve' && !res.multi_jump_continuing) {
+                        const aiColor = playerColor === 'red' ? 'black' : 'red';
+                        if (res.next_turn === aiColor) {
+                            setIsAiThinking(true);
+                            setTimeout(() => {
+                                const aiMove = aiEngine.getBestMove(engine, aiColor);
+                                if (aiMove) {
+                                    executeMoveComplete(engine, aiMove);
+                                }
+                                setIsAiThinking(false);
+                            }, 400);
+                        }
+                    }
+                } else {
+                    if (soundEnabled && window.soundEngine) {
+                        window.soundEngine.playInvalidSound();
+                    }
+                }
+            }, [aiEngine, gameMode, playerColor, soundEnabled, handleMoveEffects, handleGameOverEffects, executeMoveComplete, syncGameState]);
+
+            const handlePlayerMoveAttempt = (fromPos, toPos) => {
+                if (gameOver || isAiThinking || gameMode === 'eve') return;
+                if (gameMode === 'pve' && turn !== playerColor) return;
+                executeStepMove(gameEngine, fromPos, toPos);
+            };
+
+            useEffect(() => {
+                if (gameMode !== 'eve' || !isEvePlaying || gameOver) {
+                    if (eveTimeoutRef.current) clearTimeout(eveTimeoutRef.current);
+                    return;
+                }
+
+                eveTimeoutRef.current = setTimeout(() => {
+                    const currentTurn = gameEngine.turn;
+                    const bestMove = aiEngine.getBestMove(gameEngine, currentTurn);
+
+                    if (bestMove) {
+                        executeMoveComplete(gameEngine, bestMove);
+                    } else {
+                        setIsEvePlaying(false);
+                    }
+                }, eveSpeedMs);
+
+                return () => {
+                    if (eveTimeoutRef.current) clearTimeout(eveTimeoutRef.current);
+                };
+            }, [gameMode, isEvePlaying, turn, gameOver, eveSpeedMs, gameEngine, aiEngine, executeMoveComplete]);
+
+            const handleEveStep = () => {
+                if (gameMode !== 'eve' || gameOver || isAiThinking) return;
+                const currentTurn = gameEngine.turn;
+                const bestMove = aiEngine.getBestMove(gameEngine, currentTurn);
+                if (bestMove) {
+                    executeMoveComplete(gameEngine, bestMove);
+                }
+            };
+
+            const handleHint = () => {
+                if (gameOver || isAiThinking) return;
+                const hintAi = new window.CheckersClientAI('hard');
+                const best = hintAi.getBestMove(gameEngine, turn);
+                if (best) {
+                    setHintMove({
+                        from: best.from,
+                        to: best.to,
+                        path: best.path
+                    });
+                    setSelectedPos([best.from[0], best.from[1]]);
+                }
+            };
+
+            const handleUndo = () => {
+                if (historySnapshots.length <= 1 || isAiThinking) return;
+
+                let snapshots = [...historySnapshots];
+                let targetSnapshot = null;
+
+                if (gameMode === 'pve' && snapshots.length >= 3) {
+                    snapshots.pop();
+                    targetSnapshot = snapshots.pop();
+                } else {
+                    targetSnapshot = snapshots.pop();
+                }
+
+                if (targetSnapshot) {
+                    const restored = targetSnapshot.clone();
+                    setGameEngine(restored);
+                    setHistorySnapshots(snapshots);
+                    setSelectedPos(null);
+                    setLastMove(null);
+                    setHintMove(null);
+                    syncGameState(restored);
+                }
+            };
+
+            const handleToggleSound = () => {
+                if (window.soundEngine) {
+                    const state = window.soundEngine.toggleSound();
+                    setSoundEnabled(state);
+                } else {
+                    setSoundEnabled(prev => !prev);
+                }
+            };
+
+            const pieceCounts = gameEngine.getPieceCount();
+            const capturedBlackCount = Math.max(0, 12 - pieceCounts.black.total);
+            const capturedRedCount = Math.max(0, 12 - pieceCounts.red.total);
+
+            const capturedByRed = Array(capturedBlackCount).fill({ isKing: false });
+            const capturedByBlack = Array(capturedRedCount).fill({ isKing: false });
+
+            const elapsedSeconds = Math.floor((Date.now() - matchStartTime) / 1000);
+            const durationFormatted = `${String(Math.floor(elapsedSeconds / 60)).padStart(2, '0')}:${String(elapsedSeconds % 60).padStart(2, '0')}`;
+
+            const p1Name = gameMode === 'pve'
+                ? (playerColor === 'red' ? 'Red (You)' : 'Red (AI Bot)')
+                : gameMode === 'pvp'
+                ? 'Player 1 (Red)'
+                : 'Bot Alpha (Red)';
+
+            const p2Name = gameMode === 'pve'
+                ? (playerColor === 'black' ? 'Black (You)' : 'Black (AI Bot)')
+                : gameMode === 'pvp'
+                ? 'Player 2 (Black)'
+                : 'Bot Omega (Black)';
+
+            const p1Badge = gameMode === 'pve'
+                ? (playerColor === 'red' ? 'Player 1' : aiDifficulty)
+                : (gameMode === 'pvp' ? 'Player 1' : 'Minimax');
+
+            const p2Badge = gameMode === 'pve'
+                ? (playerColor === 'black' ? 'Player 2' : aiDifficulty)
+                : (gameMode === 'pvp' ? 'Player 2' : 'Minimax');
+
+            const p1Icon = (gameMode === 'pve' && playerColor === 'red') || gameMode === 'pvp'
+                ? 'fa-solid fa-user'
+                : 'fa-solid fa-robot';
+
+            const p2Icon = (gameMode === 'pve' && playerColor === 'black') || gameMode === 'pvp'
+                ? 'fa-solid fa-user'
+                : 'fa-solid fa-robot';
+
+            return (
+                <div className="app-container">
+                    <Header
+                        gameMode={gameMode}
+                        onSelectMode={(mode) => startNewGame({ mode })}
+                        currentTheme={currentTheme}
+                        onSelectTheme={setCurrentTheme}
+                        soundEnabled={soundEnabled}
+                        onToggleSound={handleToggleSound}
+                        onOpenRules={() => setRulesOpen(true)}
+                        onOpenSettings={() => setSettingsOpen(true)}
+                    />
+
+                    <main className="game-layout">
+                        <section className="game-sidebar left-sidebar">
+                            <PlayerCard
+                                color="black"
+                                name={p2Name}
+                                badgeText={p2Badge}
+                                badgeClass="badge-black"
+                                iconClass={p2Icon}
+                                pieceCount={pieceCounts.black.total}
+                                kingCount={pieceCounts.black.kings}
+                                capturedPieces={capturedByBlack}
+                                capturedColor="red"
+                                timerSeconds={p2Seconds}
+                                isActiveTurn={turn === 'black' && !gameOver}
+                                cardId="card-black"
+                            />
+
+                            <StatusBanner
+                                turn={turn}
+                                isAiThinking={isAiThinking}
+                                gameOver={gameOver}
+                                winner={winner}
+                                winReason={winReason}
+                                multiJumpContinuing={!!activeJumpPiece}
+                            />
+
+                            <PlayerCard
+                                color="red"
+                                name={p1Name}
+                                badgeText={p1Badge}
+                                badgeClass="badge-player"
+                                iconClass={p1Icon}
+                                pieceCount={pieceCounts.red.total}
+                                kingCount={pieceCounts.red.kings}
+                                capturedPieces={capturedByRed}
+                                capturedColor="black"
+                                timerSeconds={p1Seconds}
+                                isActiveTurn={turn === 'red' && !gameOver}
+                                cardId="card-red"
+                            />
+
+                            <ActionControls
+                                gameMode={gameMode}
+                                onHint={handleHint}
+                                onUndo={handleUndo}
+                                onRestart={() => startNewGame()}
+                                onFlip={() => setIsFlipped(prev => !prev)}
+                                canUndo={historySnapshots.length > 1 && !isAiThinking && !gameOver}
+                                canHint={!isAiThinking && !gameOver}
+                                isEvePlaying={isEvePlaying}
+                                onEvePlayPause={() => setIsEvePlaying(prev => !prev)}
+                                onEveStep={handleEveStep}
+                                eveSpeedMs={eveSpeedMs}
+                                onEveSpeedChange={setEveSpeedMs}
+                                disabled={isAiThinking}
+                            />
+                        </section>
+
+                        <section className="game-arena">
+                            <Board
+                                board={board}
+                                turn={turn}
+                                legalMoves={legalMoves}
+                                selectedPos={selectedPos}
+                                onSelectSquare={setSelectedPos}
+                                onMove={handlePlayerMoveAttempt}
+                                lastMove={lastMove}
+                                hintMove={hintMove}
+                                isFlipped={isFlipped}
+                                activeJumpPiece={activeJumpPiece}
+                                disabled={isAiThinking || (gameMode === 'pve' && turn !== playerColor) || gameMode === 'eve'}
+                            />
+                        </section>
+
+                        <section className="game-sidebar right-sidebar">
+                            <MoveHistory
+                                history={history}
+                                gameMode={gameMode}
+                                aiDifficulty={aiDifficulty}
+                                mandatoryJumps={mandatoryJumps}
+                            />
+                        </section>
+                    </main>
+
+                    <SettingsModal
+                        isOpen={settingsOpen}
+                        onClose={() => setSettingsOpen(false)}
+                        onStartGame={startNewGame}
+                        currentSettings={{
+                            mode: gameMode,
+                            playerColor,
+                            aiDifficulty,
+                            mandatoryJumps
+                        }}
+                    />
+
+                    <RulesModal
+                        isOpen={rulesOpen}
+                        onClose={() => setRulesOpen(false)}
+                    />
+
+                    <GameOverModal
+                        isOpen={gameOverOpen}
+                        onClose={() => setGameOverOpen(false)}
+                        onPlayAgain={() => startNewGame()}
+                        winner={winner}
+                        winReason={winReason}
+                        stats={{
+                            totalMoves: history.length,
+                            captures: capturedBlackCount + capturedRedCount,
+                            duration: durationFormatted
+                        }}
+                    />
+                </div>
+            );
+        }
+
+        // Mount to Root Container
+        const container = document.getElementById('root');
+        if (container) {
+            const root = createRoot(container);
+            root.render(<App />);
+        }
+    </script>
 </body>
 </html>

@@ -1,15 +1,18 @@
 /**
  * main.js
- * Master Application Controller for Checkers Master.
- * Orchestrates REST API communication with Flask backend, turn timers, move logs, audio, and UI modals.
- * Features: Player vs AI (PvE), Local 2-Player (PvP), and AI vs AI Simulation (EvE).
+ * Master Application Controller for Checker by Ansit.
+ * Standalone Client-Side Architecture optimized for 100% GitHub Pages deployment with zero backend dependencies!
+ * Powered by pure JavaScript Checkers Game Engine & Minimax Alpha-Beta AI.
  */
 
 document.addEventListener('DOMContentLoaded', () => {
     // =========================================================================
-    // STATE VARIABLES
+    // STATE & ENGINE INSTANCES
     // =========================================================================
-    let gameState = null;
+    let game = new CheckersGameEngine(true);
+    let ai = new CheckersClientAI('medium');
+    let historySnapshots = [game.clone()];
+
     let gameMode = 'pve';           // 'pve', 'pvp', 'eve'
     let playerColor = 'red';        // 'red' or 'black'
     let aiDifficulty = 'medium';    // 'easy', 'medium', 'hard', 'master'
@@ -69,7 +72,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // AI vs AI Controls
     const eveControls = document.getElementById('eve-controls');
     const btnEvePlayPause = document.getElementById('btn-eve-play-pause');
-    const evePlayText = document.getElementById('eve-play-text');
     const btnEveStep = document.getElementById('btn-eve-step');
     const eveSpeedButtons = document.querySelectorAll('.eve-speed-picker .speed-btn');
 
@@ -153,7 +155,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (selectedMode === gameMode) return;
 
             gameMode = selectedMode;
-            // Sync modal radio card
             document.querySelectorAll('#mode-selector .radio-card').forEach(c => {
                 c.classList.toggle('active', c.dataset.val === gameMode);
             });
@@ -193,7 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     function startEveBattle() {
-        if (gameState.game_over) return;
+        if (game.gameOver) return;
         isEvePlaying = true;
         btnEvePlayPause.className = 'btn btn-secondary btn-sm';
         btnEvePlayPause.innerHTML = '<i class="fa-solid fa-pause"></i> <span>Pause</span>';
@@ -276,209 +277,171 @@ document.addEventListener('DOMContentLoaded', () => {
         startNewGameSession();
     });
 
-    async function startNewGameSession() {
+    function startNewGameSession() {
         if (eveLoopTimeout) clearTimeout(eveLoopTimeout);
         isEvePlaying = false;
 
-        try {
-            const resp = await fetch('/api/game/new', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    mode: gameMode,
-                    player_color: playerColor,
-                    difficulty: aiDifficulty,
-                    mandatory_jumps: mandatoryJumps
-                })
-            });
+        // Initialize pure client-side Game & AI
+        game = new CheckersGameEngine(mandatoryJumps);
+        ai = new CheckersClientAI(aiDifficulty);
+        historySnapshots = [game.clone()];
 
-            const data = await resp.json();
-            gameState = data;
-            moveCount = 0;
-            captureCount = 0;
-            matchStartTime = Date.now();
-            p1Seconds = 300;
-            p2Seconds = 300;
-            startTimer();
+        moveCount = 0;
+        captureCount = 0;
+        matchStartTime = Date.now();
+        p1Seconds = 300;
+        p2Seconds = 300;
+        startTimer();
 
-            // Auto flip if player plays Black in PvE
-            if (gameMode === 'pve' && playerColor === 'black') {
-                board.setFlipped(true);
-            } else {
-                board.setFlipped(false);
-            }
+        // Auto flip if player plays Black in PvE
+        if (gameMode === 'pve' && playerColor === 'black') {
+            board.setFlipped(true);
+        } else {
+            board.setFlipped(false);
+        }
 
-            updateUI();
+        updateUI();
 
-            // Initial AI move trigger if AI goes first in PvE
-            if (gameMode === 'pve' && playerColor === 'black' && gameState.turn === 'red') {
-                triggerAiMove();
-            } else if (gameMode === 'eve') {
-                // In EvE mode, reset play button
-                btnEvePlayPause.className = 'btn btn-primary btn-sm';
-                btnEvePlayPause.innerHTML = '<i class="fa-solid fa-play"></i> <span>Start Battle</span>';
-            }
-        } catch (err) {
-            console.error('Failed to start new game', err);
+        // If AI goes first in PvE
+        if (gameMode === 'pve' && playerColor === 'black' && game.turn === 'red') {
+            triggerAiMove();
+        } else if (gameMode === 'eve') {
+            btnEvePlayPause.className = 'btn btn-primary btn-sm';
+            btnEvePlayPause.innerHTML = '<i class="fa-solid fa-play"></i> <span>Start Battle</span>';
         }
     }
 
     // =========================================================================
     // MOVE EXECUTION (PLAYER & AI)
     // =========================================================================
-    async function handlePlayerMoveAttempt(fromPos, toPos) {
-        if (isAiThinking || gameState.game_over) return;
+    function handlePlayerMoveAttempt(fromPos, toPos) {
+        if (isAiThinking || game.gameOver) return;
         if (gameMode === 'eve') return; // AI vs AI only
 
         // Check if move is allowed for player in PvE mode
-        if (gameMode === 'pve' && gameState.turn !== playerColor) return;
+        if (gameMode === 'pve' && game.turn !== playerColor) return;
 
-        try {
-            const resp = await fetch('/api/game/move', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ from: fromPos, to: toPos })
-            });
+        // Save snapshot before move if this is start of turn
+        if (!game.activeJumpPiece) {
+            historySnapshots.push(game.clone());
+            if (historySnapshots.length > 100) historySnapshots.shift();
+        }
 
-            const data = await resp.json();
-            if (!data.success) {
-                window.soundEngine.playInvalidSound();
-                return;
-            }
+        const res = game.makeStepMove(fromPos, toPos);
+        if (!res.success) {
+            window.soundEngine.playInvalidSound();
+            return;
+        }
 
-            // Move sound effects
-            if (data.move.is_promotion) {
-                window.soundEngine.playKingSound();
-            } else if (data.move.captured && data.move.captured.length > 0) {
-                window.soundEngine.playCaptureSound();
-                captureCount += data.move.captured.length;
-            } else {
-                window.soundEngine.playMoveSound();
-            }
+        // Sound effects
+        if (res.move.is_promotion) {
+            window.soundEngine.playKingSound();
+        } else if (res.move.captured && res.move.captured.length > 0) {
+            window.soundEngine.playCaptureSound();
+            captureCount += res.move.captured.length;
+        } else {
+            window.soundEngine.playMoveSound();
+        }
 
-            moveCount++;
-            syncGameState(data);
+        moveCount++;
+        const lastMove = { from: res.move.from, to: res.move.to };
+        updateUI(lastMove);
 
-            if (data.game_over) {
-                handleGameOver(data);
-                return;
-            }
+        if (res.game_over) {
+            handleGameOver(res);
+            return;
+        }
 
-            // If multi-jump is continuing
-            if (data.multi_jump_continuing) {
-                return;
-            }
+        if (res.multi_jump_continuing) {
+            return;
+        }
 
-            // Check if next turn belongs to AI in PvE mode
-            if (gameMode === 'pve' && data.current_turn !== playerColor) {
-                triggerAiMove();
-            }
-        } catch (err) {
-            console.error('Move execution failed', err);
+        // Check if next turn belongs to AI in PvE mode
+        if (gameMode === 'pve' && res.current_turn !== playerColor) {
+            triggerAiMove();
         }
     }
 
-    async function triggerAiMove() {
-        if (gameState.game_over) return;
+    function triggerAiMove() {
+        if (game.gameOver) return;
         isAiThinking = true;
         turnSpinner.style.display = 'inline-block';
         updateUI();
 
-        // Calculate dynamic delay
-        let delay = (aiDifficulty === 'master') ? 450 : (aiDifficulty === 'hard' ? 350 : 250);
+        let delay = (aiDifficulty === 'master') ? 350 : (aiDifficulty === 'hard' ? 250 : 180);
         if (gameMode === 'eve') {
             delay = eveSpeedMs;
         }
 
-        setTimeout(async () => {
-            try {
-                const resp = await fetch('/api/game/ai-move', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' }
-                });
-
-                const data = await resp.json();
+        setTimeout(() => {
+            if (game.gameOver) {
                 isAiThinking = false;
                 turnSpinner.style.display = 'none';
+                return;
+            }
 
-                if (data.success) {
-                    if (data.move.is_promotion) {
-                        window.soundEngine.playKingSound();
-                    } else if (data.move.captured && data.move.captured.length > 0) {
-                        window.soundEngine.playCaptureSound();
-                        captureCount += data.move.captured.length;
-                    } else {
-                        window.soundEngine.playMoveSound();
-                    }
+            historySnapshots.push(game.clone());
+            if (historySnapshots.length > 100) historySnapshots.shift();
 
-                    moveCount++;
-                    syncGameState(data);
+            const bestMove = ai.getBestMove(game, game.turn);
+            isAiThinking = false;
+            turnSpinner.style.display = 'none';
 
-                    if (data.game_over) {
-                        handleGameOver(data);
-                    } else if (gameMode === 'eve' && isEvePlaying) {
-                        // AI vs AI continuous battle loop
-                        eveLoopTimeout = setTimeout(() => triggerAiMove(), eveSpeedMs);
-                    }
+            if (bestMove) {
+                const res = game.executeCompleteSequenceMove(bestMove);
+
+                if (res.move.is_promotion) {
+                    window.soundEngine.playKingSound();
+                } else if (res.move.captured && res.move.captured.length > 0) {
+                    window.soundEngine.playCaptureSound();
+                    captureCount += res.move.captured.length;
+                } else {
+                    window.soundEngine.playMoveSound();
                 }
-            } catch (err) {
-                isAiThinking = false;
-                turnSpinner.style.display = 'none';
-                console.error('AI move failed', err);
+
+                moveCount++;
+                const lastMove = { from: res.move.from, to: res.move.to };
+                updateUI(lastMove);
+
+                if (res.game_over) {
+                    handleGameOver(res);
+                } else if (gameMode === 'eve' && isEvePlaying) {
+                    eveLoopTimeout = setTimeout(() => triggerAiMove(), eveSpeedMs);
+                }
             }
         }, delay);
-    }
-
-    function syncGameState(data) {
-        gameState.board = data.board;
-        gameState.turn = data.current_turn;
-        gameState.game_over = data.game_over;
-        gameState.winner = data.winner;
-        gameState.win_reason = data.win_reason;
-        gameState.piece_counts = data.piece_counts;
-        gameState.legal_moves = data.legal_moves;
-        gameState.active_jump_piece = data.active_jump_piece;
-        gameState.history = data.history;
-
-        const lastMove = data.move ? { from: data.move.from, to: data.move.to } : null;
-        updateUI(lastMove);
     }
 
     // =========================================================================
     // HINT & UNDO
     // =========================================================================
-    btnHint.addEventListener('click', async () => {
-        if (gameState.game_over || isAiThinking) return;
-        try {
-            const resp = await fetch('/api/game/hint', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' }
-            });
-            const data = await resp.json();
-            if (data.success && data.hint) {
-                board.showHint(data.hint);
-            }
-        } catch (err) {
-            console.error('Failed to get hint', err);
+    btnHint.addEventListener('click', () => {
+        if (game.gameOver || isAiThinking) return;
+        const strongAi = new CheckersClientAI('hard');
+        const hintMove = strongAi.getBestMove(game, game.turn);
+        if (hintMove) {
+            board.showHint(hintMove);
         }
     });
 
-    btnUndo.addEventListener('click', async () => {
+    btnUndo.addEventListener('click', () => {
         if (isAiThinking) return;
         pauseEveBattle();
-        try {
-            const resp = await fetch('/api/game/undo', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' }
-            });
-            const data = await resp.json();
-            if (data.success) {
-                gameState = data;
-                updateUI();
-            }
-        } catch (err) {
-            console.error('Undo failed', err);
+
+        if (historySnapshots.length <= 1) return;
+
+        if (gameMode === 'pve' && historySnapshots.length >= 2) {
+            historySnapshots.pop();
+            const targetSnapshot = historySnapshots.pop();
+            game = targetSnapshot.clone();
+            historySnapshots.push(game.clone());
+        } else {
+            const targetSnapshot = historySnapshots.pop();
+            game = targetSnapshot.clone();
+            historySnapshots.push(game.clone());
         }
+
+        updateUI();
     });
 
     // =========================================================================
@@ -487,8 +450,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function startTimer() {
         if (timerInterval) clearInterval(timerInterval);
         timerInterval = setInterval(() => {
-            if (gameState && !gameState.game_over && !isAiThinking) {
-                if (gameState.turn === 'red') {
+            if (game && !game.gameOver && !isAiThinking) {
+                if (game.turn === 'red') {
                     p1Seconds = Math.max(0, p1Seconds - 1);
                 } else {
                     p2Seconds = Math.max(0, p2Seconds - 1);
@@ -513,7 +476,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // UI SYNCHRONIZATION
     // =========================================================================
     function updateUI(lastMove = null) {
-        if (!gameState) return;
+        if (!game) return;
+
+        const state = game.getState();
 
         // Sync Quick Mode Tabs
         modeTabs.forEach(tab => {
@@ -525,11 +490,7 @@ document.addEventListener('DOMContentLoaded', () => {
             eveControls.style.display = (gameMode === 'eve') ? 'flex' : 'none';
         }
 
-        // Interactive color for board clicks:
-        // 'red' if PvE & player is Red
-        // 'black' if PvE & player is Black
-        // 'both' if PvP (2-player local)
-        // null if EvE (bot simulation)
+        // Interactive color for board clicks
         let interactiveColor = 'both';
         if (gameMode === 'pve') {
             interactiveColor = playerColor;
@@ -539,16 +500,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Render Board
         board.render(
-            gameState.board,
-            gameState.legal_moves,
-            gameState.turn,
+            state.board,
+            state.legal_moves,
+            state.turn,
             interactiveColor,
-            gameState.active_jump_piece,
+            state.active_jump_piece,
             lastMove
         );
 
         // Turn indicator & Active card
-        const isRedTurn = gameState.turn === 'red';
+        const isRedTurn = state.turn === 'red';
         cardRed.classList.toggle('active-turn', isRedTurn);
         cardBlack.classList.toggle('active-turn', !isRedTurn);
 
@@ -557,28 +518,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (isAiThinking) {
             statusText.textContent = (gameMode === 'eve') ? 'AI thinking move...' : 'AI is calculating move...';
-        } else if (gameState.game_over) {
-            statusText.textContent = gameState.winner === 'draw' ? 'Game Drawn!' : `${gameState.winner.toUpperCase()} Won!`;
+        } else if (state.game_over) {
+            statusText.textContent = state.winner === 'draw' ? 'Game Drawn!' : `${state.winner.toUpperCase()} Won!`;
         } else {
             if (gameMode === 'pvp') {
                 statusText.textContent = isRedTurn ? "Player 1 (Red)'s Turn" : "Player 2 (Black)'s Turn";
             } else if (gameMode === 'pve') {
-                const isPlayerTurn = gameState.turn === playerColor;
+                const isPlayerTurn = state.turn === playerColor;
                 statusText.textContent = isPlayerTurn ? "Your Turn (Move Piece)" : "AI's Turn";
             } else {
-                statusText.textContent = `${gameState.turn.toUpperCase()} Bot's Turn`;
+                statusText.textContent = `${state.turn.toUpperCase()} Bot's Turn`;
             }
         }
 
         // Multi-jump alert
-        if (gameState.active_jump_piece) {
+        if (state.active_jump_piece) {
             multiJumpAlert.style.display = 'flex';
         } else {
             multiJumpAlert.style.display = 'none';
         }
 
         // Piece counts & King tags
-        const counts = gameState.piece_counts;
+        const counts = state.piece_counts;
         if (counts) {
             p1PiecesCount.textContent = `${counts.red.total} Pieces`;
             p1KingsCount.textContent = `(${counts.red.kings} King${counts.red.kings === 1 ? '' : 's'})`;
@@ -586,7 +547,6 @@ document.addEventListener('DOMContentLoaded', () => {
             p2PiecesCount.textContent = `${counts.black.total} Pieces`;
             p2KingsCount.textContent = `(${counts.black.kings} King${counts.black.kings === 1 ? '' : 's'})`;
 
-            // Captured trays
             const redCaptured = 12 - counts.red.total;
             const blackCaptured = 12 - counts.black.total;
 
@@ -598,8 +558,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const modeLabels = { pve: 'Player vs AI', pvp: 'Local 2-Player', eve: 'AI vs AI (Battle)' };
         infoGameMode.textContent = modeLabels[gameMode] || 'Checkers';
         infoAiLevel.textContent = (gameMode === 'pvp') ? 'Human vs Human' : `${aiDifficulty.toUpperCase()} (Minimax)`;
-        infoMandatory.textContent = gameState.mandatory_jumps ? 'Mandatory' : 'Optional';
-        infoMandatory.className = gameState.mandatory_jumps ? 'info-val highlight-green' : 'info-val';
+        infoMandatory.textContent = state.mandatory_jumps ? 'Mandatory' : 'Optional';
+        infoMandatory.className = state.mandatory_jumps ? 'info-val highlight-green' : 'info-val';
 
         // Player Labels in Cards
         if (gameMode === 'pve') {
@@ -620,7 +580,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Move History Table
-        renderMoveHistory(gameState.history);
+        renderMoveHistory(state.history);
     }
 
     function renderCapturedTray(container, count, color) {
